@@ -42,17 +42,25 @@
   input, select, textarea { font:inherit; padding:11px 12px; border:1px solid var(--line); border-radius:8px; background:var(--white); color:var(--ink); }
   button, .btn { font:inherit; font-weight:700; background:var(--swan); color:var(--white); border:0; padding:14px 22px; border-radius:8px; cursor:pointer; justify-self:start; display:inline-block; text-decoration:none; }
   button:hover, .btn:hover { background:var(--ocean); }
-  .btn.alt:hover { background:var(--soft); }
+  .btn.alt:hover, button.alt:hover { background:var(--soft); }
   .fine { font-size:.85rem; color:var(--muted); }
   footer { background:var(--ink); color:#c9d6e0; padding:28px 0; font-size:.9rem; }
+  dialog { border:0; border-radius:16px; padding:0; max-width:520px; width:calc(100% - 32px); box-shadow:0 20px 60px rgba(0,0,0,.3); color:var(--ink); }
+  dialog::backdrop { background:rgba(21,32,43,.55); }
+  .dlg { padding:28px; }
+  .dlg h3 { color:var(--ocean); font-size:1.35rem; margin:0 0 8px; }
+  .opt { background:var(--soft); border:1px solid var(--line); border-radius:12px; padding:16px; margin-top:14px; }
+  .opt p { margin:0 0 10px; }
+  .opt strong { color:var(--ocean); }
+  .close { background:none; color:var(--muted); font-weight:600; padding:12px 0 0; display:block; margin:0 auto; }
+  .close:hover { background:none; color:var(--ink); }
 </style>
 </head>
 <body>
 <header>
   <div class="container">
     <img src="WSlogo.png" alt="The WebSwan logo"><strong>SwanDesk AI</strong>
-    <!-- REPLACE # with your platform login address -->
-    <a class="login" href="#">Demo login</a>
+    <a class="login" href="#" data-setup>Demo login</a>
   </div>
 </header>
 
@@ -85,8 +93,7 @@
       <p>You'll get access to all four agents and you'll be able to hear Jennifer, the receptionist, in action. Once your demo is activated, we unlock Jennifer for your account.</p>
       <div class="actions">
         <a class="btn" href="#request">Sign up for the free demo</a>
-        <!-- REPLACE # with your platform login address -->
-        <a class="btn alt" href="#">Already signed up? Log in</a>
+        <a class="btn alt" href="#" data-setup>Already signed up? Log in</a>
       </div>
     </div>
   </div>
@@ -96,9 +103,10 @@
   <div class="container">
     <h2>How the 7 days work</h2>
     <ol class="steps">
-      <li><strong>Day 1:</strong> We activate your private demo workspace and send your login details. Jennifer is unlocked for your account.</li>
-      <li><strong>Days 2&ndash;6:</strong> Test each assistant with sample tasks for your type of business.</li>
-      <li><strong>Day 7:</strong> Your free demo ends. We schedule a short walkthrough, and if you decide to continue, your demo becomes your live platform with your setup already in place.</li>
+      <li><strong>Sign up:</strong> Request your free demo below. We'll reach out to schedule a quick 15-minute setup call.</li>
+      <li><strong>Setup call:</strong> We set up your private demo workspace together and unlock Jennifer for your account. Your 7 days start when your demo is activated.</li>
+      <li><strong>Days 1&ndash;7:</strong> Test each assistant with sample tasks for your type of business.</li>
+      <li><strong>Day 7:</strong> Your access closes automatically. If you decide to continue, your demo becomes your live platform with your setup already in place.</li>
     </ol>
     <p class="fine">Demo access is for testing and ends after 7 days. If you don't continue, your demo data is removed. Live use requires a separate agreement.</p>
   </div>
@@ -149,5 +157,31 @@
 <footer>
   <div class="container">&copy; 2026 The WebSwan. SwanDesk AI demo. Testing use only.</div>
 </footer>
+
+<dialog id="setup">
+  <div class="dlg">
+    <h3>Your demo starts with a quick setup call</h3>
+    <p>To keep every demo private and organized, we set up each account personally. You can't log in until your demo is activated.</p>
+    <div class="opt">
+      <p><strong>Haven't signed up yet?</strong><br>Request your free 7-day demo and we'll contact you to set you up.</p>
+      <a class="btn" href="#request" id="toForm">Sign up for the free demo</a>
+    </div>
+    <div class="opt">
+      <p><strong>Already signed up?</strong><br>Book your 15-minute setup call. We'll activate your demo on the call, and your 7 days begin right after.</p>
+      <a class="btn alt" href="https://calendar.app.google/V5vTgj1L22g4YvTq5" target="_blank" rel="noopener">Book my 15-minute setup call</a>
+    </div>
+    <button class="close" id="closeSetup" type="button">Close</button>
+  </div>
+</dialog>
+
+<script>
+  var d = document.getElementById('setup');
+  document.querySelectorAll('[data-setup]').forEach(function (a) {
+    a.addEventListener('click', function (e) { e.preventDefault(); d.showModal(); });
+  });
+  document.getElementById('closeSetup').addEventListener('click', function () { d.close(); });
+  document.getElementById('toForm').addEventListener('click', function () { d.close(); });
+  d.addEventListener('click', function (e) { if (e.target === d) d.close(); });
+</script>
 </body>
 </html>
