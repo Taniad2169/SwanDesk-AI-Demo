@@ -57,7 +57,7 @@
 
 <section>
   <div class="container">
-        <h2>What you can test</h2>
+    <h2>What you can test</h2>
     <div class="grid">
       <div class="card"><h3>Jennifer &mdash; Phone receptionist</h3><p>Call Jennifer directly and test how she answers, qualifies callers, and books appointments.</p></div>
       <div class="card"><h3>Eva &mdash; Executive assistant</h3><p>Give Eva a research or admin task in your workspace and review the output.</p></div>
@@ -96,13 +96,15 @@
 <section class="soft" id="request">
   <div class="container">
     <h2>Request your 7-day demo</h2>
-    <form action="mailto:designs@thewebswan.com" method="post" enctype="text/plain">
-      <label>Full name<input name="Name" required></label>
-      <label>Business name<input name="Business" required></label>
-      <label>Email<input type="email" name="Email" required></label>
-      <label>Phone<input type="tel" name="Phone"></label>
+    <form action="https://formspree.io/f/meaowdvq" method="POST">
+      <input type="hidden" name="_subject" value="New SwanDesk AI 7-day demo request">
+      <input type="text" name="_gotcha" style="display:none" tabindex="-1" autocomplete="off">
+      <label>Full name<input name="name" required></label>
+      <label>Business name<input name="business" required></label>
+      <label>Email<input type="email" name="email" required></label>
+      <label>Phone<input type="tel" name="phone"></label>
       <label>Business type
-        <select name="Business type">
+        <select name="business_type">
           <option>Medical or dental practice</option>
           <option>Law firm</option>
           <option>Real estate or mortgage</option>
@@ -111,7 +113,7 @@
         </select>
       </label>
       <label>Which assistant interests you most?
-        <textarea name="Interest" rows="3" placeholder="Jennifer, Eva, Jonathan, Rosie, or all four"></textarea>
+        <textarea name="interest" rows="3" placeholder="Jennifer, Eva, Jonathan, Rosie, or all four"></textarea>
       </label>
       <button type="submit">Request demo access</button>
       <p class="fine">By submitting, you agree to be contacted about your demo. We won't share your information.</p>
