@@ -13,7 +13,8 @@
   header { background:var(--swan); color:var(--white); }
   header .container { display:flex; align-items:center; gap:12px; height:68px; }
   header img { height:40px; }
-  header strong { font-size:1.1rem; }
+  header strong { font-size:1.1rem; flex:1; }
+  .login { color:var(--white); font-weight:600; text-decoration:none; border:1px solid var(--white); padding:6px 14px; border-radius:8px; font-size:.9rem; }
   .hero { background:linear-gradient(135deg,var(--swan),var(--ocean)); color:var(--white); padding:72px 0; }
   .eyebrow { text-transform:uppercase; letter-spacing:.08em; font-size:.8rem; font-weight:700; color:var(--mint); }
   h1 { font-size:clamp(2rem,4.5vw,3rem); line-height:1.15; margin:10px 0 16px; }
@@ -32,18 +33,27 @@
   .bot { background:var(--soft); border:1px solid var(--line); }
   .user { background:var(--swan); color:var(--white); margin-left:auto; }
   .label { font-size:.75rem; color:var(--muted); text-transform:uppercase; letter-spacing:.06em; margin-bottom:6px; }
+  .locked { background:var(--soft); border:1px dashed var(--ocean); border-radius:12px; padding:22px; max-width:640px; }
+  .locked strong { color:var(--ocean); }
+  .actions { display:flex; gap:12px; flex-wrap:wrap; align-items:center; margin-top:14px; }
+  .alt { background:var(--white); color:var(--ocean); border:1px solid var(--ocean); }
   form { display:grid; gap:14px; max-width:560px; }
   label { font-size:.9rem; font-weight:600; color:var(--ink); display:grid; gap:6px; }
   input, select, textarea { font:inherit; padding:11px 12px; border:1px solid var(--line); border-radius:8px; background:var(--white); color:var(--ink); }
-  button { font:inherit; font-weight:700; background:var(--swan); color:var(--white); border:0; padding:14px 22px; border-radius:8px; cursor:pointer; justify-self:start; }
-  button:hover { background:var(--ocean); }
+  button, .btn { font:inherit; font-weight:700; background:var(--swan); color:var(--white); border:0; padding:14px 22px; border-radius:8px; cursor:pointer; justify-self:start; display:inline-block; text-decoration:none; }
+  button:hover, .btn:hover { background:var(--ocean); }
+  .btn.alt:hover { background:var(--soft); }
   .fine { font-size:.85rem; color:var(--muted); }
   footer { background:var(--ink); color:#c9d6e0; padding:28px 0; font-size:.9rem; }
 </style>
 </head>
 <body>
 <header>
-  <div class="container"><img src="WSlogo.png" alt="The WebSwan logo"><strong>SwanDesk AI</strong></div>
+  <div class="container">
+    <img src="WSlogo.png" alt="The WebSwan logo"><strong>SwanDesk AI</strong>
+    <!-- REPLACE # with your platform login address -->
+    <a class="login" href="#">Demo login</a>
+  </div>
 </header>
 
 <div class="hero">
@@ -51,7 +61,7 @@
     <span class="eyebrow">7-day hands-on demo</span>
     <h1>Test your AI office<br>for one week.</h1>
     <p class="lead">Try Jennifer, Eva, Jonathan and Rosie yourself before you decide. No contract, no long setup. Request your demo access below and our team will activate it.</p>
-    <span class="badge">7 days &middot; No commitment &middot; Testing only</span>
+    <span class="badge">7 days &middot; Free &middot; No commitment</span>
   </div>
 </div>
 
@@ -59,7 +69,7 @@
   <div class="container">
     <h2>What you can test</h2>
     <div class="grid">
-      <div class="card"><h3>Jennifer &mdash; Phone receptionist</h3><p>Call Jennifer directly and test how she answers, qualifies callers, and books appointments.</p></div>
+      <div class="card"><h3>Jennifer &mdash; Phone receptionist</h3><p>Hear Jennifer answer calls as your receptionist, qualify callers, and book appointments.</p></div>
       <div class="card"><h3>Eva &mdash; Executive assistant</h3><p>Give Eva a research or admin task in your workspace and review the output.</p></div>
       <div class="card"><h3>Jonathan &mdash; Legal &amp; compliance research</h3><p>Ask for an organized research summary and a first-draft checklist to review with your attorney.</p></div>
       <div class="card"><h3>Rosie &mdash; Social media marketing</h3><p>Generate social posts and a Google Business Profile update in your workspace for review.</p></div>
@@ -70,9 +80,15 @@
 <section id="jennifer">
   <div class="container">
     <h2>Talk to Jennifer</h2>
-    <p>Jennifer is your phone receptionist. Call her demo line any time during your 7 days and hear how she answers, qualifies callers, and books appointments.</p>
-    <p style="font-size:1.5rem;font-weight:700;margin:18px 0"><a href="tel:+19783818982" style="color:var(--ocean);text-decoration:none">&#9742; Call Jennifer: (978) 381-8982</a></p>
-    <p class="fine">This is a demo line for testing only. Please don't share personal or medical details on the call.</p>
+    <div class="locked">
+      <p><strong>Jennifer will be available to test when you sign up for your 1-week free demo.</strong></p>
+      <p>You'll get access to all four agents and you'll be able to hear Jennifer, the receptionist, in action. Once your demo is activated, we unlock Jennifer for your account.</p>
+      <div class="actions">
+        <a class="btn" href="#request">Sign up for the free demo</a>
+        <!-- REPLACE # with your platform login address -->
+        <a class="btn alt" href="#">Already signed up? Log in</a>
+      </div>
+    </div>
   </div>
 </section>
 
@@ -80,11 +96,11 @@
   <div class="container">
     <h2>How the 7 days work</h2>
     <ol class="steps">
-      <li><strong>Day 1:</strong> We activate your demo workspace and send login details.</li>
+      <li><strong>Day 1:</strong> We activate your private demo workspace and send your login details. Jennifer is unlocked for your account.</li>
       <li><strong>Days 2&ndash;6:</strong> Test each assistant with sample tasks for your type of business.</li>
-      <li><strong>Day 7:</strong> Your demo access closes automatically. We schedule a short walkthrough to answer questions.</li>
+      <li><strong>Day 7:</strong> Your free demo ends. We schedule a short walkthrough, and if you decide to continue, your demo becomes your live platform with your setup already in place.</li>
     </ol>
-    <p class="fine">Demo access is limited to testing and ends after 7 days. Your data is removed from the demo workspace when the trial closes. Live use requires a separate agreement.</p>
+    <p class="fine">Demo access is for testing and ends after 7 days. If you don't continue, your demo data is removed. Live use requires a separate agreement.</p>
   </div>
 </section>
 
@@ -104,7 +120,7 @@
 
 <section class="soft" id="request">
   <div class="container">
-    <h2>Request your 7-day demo</h2>
+    <h2>Request your free 7-day demo</h2>
     <form action="https://formspree.io/f/meaowdvq" method="POST">
       <input type="hidden" name="_subject" value="New SwanDesk AI 7-day demo request">
       <input type="text" name="_gotcha" style="display:none" tabindex="-1" autocomplete="off">
