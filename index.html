@@ -3,162 +3,126 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="robots" content="noindex,nofollow">
-<title>SwanDesk AI Back Office</title>
+<meta name="robots" content="noindex">
+<title>SwanDesk AI | 7-Day Demo</title>
 <style>
-  :root { --swan:#1182F0; --ocean:#0B5C8D; --mint:#B5E5C5; --ink:#15202B; --muted:#5B6B78; --soft:#F3FAF6; --line:#D9E6EE; color-scheme: light; }
-  * { box-sizing:border-box; }
-  body { margin:0; font-family:-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif; color:var(--ink); background:var(--soft); line-height:1.5; }
-  header { background:var(--swan); color:#fff; padding:14px 20px; display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap; }
+  :root { --swan:#1182F0; --ocean:#0B5C8D; --mint:#B5E5C5; --white:#FFFFFF; --ink:#15202B; --muted:#5B6B78; --soft:#F3FAF6; --line:#D9E6EE; color-scheme: light; }
+  * { box-sizing: border-box; }
+  body { margin:0; font-family:-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif; color:var(--ink); line-height:1.6; background:var(--white); }
+  .container { max-width:960px; margin:0 auto; padding:0 24px; }
+  header { background:var(--swan); color:var(--white); }
+  header .container { display:flex; align-items:center; gap:12px; height:68px; }
+  header img { height:40px; }
   header strong { font-size:1.1rem; }
-  .hbtns { display:flex; gap:8px; }
-  main { max-width:920px; margin:0 auto; padding:20px; }
-  .box { background:#fff; border:1px solid var(--line); border-radius:12px; padding:20px; }
-  #gate { max-width:380px; margin:12vh auto; padding:0 20px; }
-  #gate h1 { color:var(--ocean); font-size:1.4rem; margin:0 0 14px; }
-  #gate .back { display:block; text-align:center; margin-top:14px; color:var(--ocean); font-size:.9rem; }
-  input[type=password] { width:100%; padding:11px 12px; margin-bottom:10px; border:1px solid var(--line); border-radius:8px; font:inherit; }
-  button { font:inherit; font-weight:700; background:var(--swan); color:#fff; border:0; padding:10px 18px; border-radius:8px; cursor:pointer; }
+  .hero { background:linear-gradient(135deg,var(--swan),var(--ocean)); color:var(--white); padding:72px 0; }
+  .eyebrow { text-transform:uppercase; letter-spacing:.08em; font-size:.8rem; font-weight:700; color:var(--mint); }
+  h1 { font-size:clamp(2rem,4.5vw,3rem); line-height:1.15; margin:10px 0 16px; }
+  .lead { font-size:1.1rem; max-width:620px; opacity:.95; }
+  .badge { display:inline-block; margin-top:20px; background:var(--mint); color:var(--ocean); padding:8px 16px; border-radius:999px; font-weight:700; font-size:.9rem; }
+  section { padding:64px 0; }
+  section.soft { background:var(--soft); }
+  h2 { color:var(--ocean); font-size:1.7rem; margin:0 0 20px; }
+  .grid { display:grid; gap:20px; grid-template-columns:repeat(auto-fit,minmax(220px,1fr)); }
+  .card { background:var(--white); border:1px solid var(--line); border-top:4px solid var(--swan); border-radius:12px; padding:22px; }
+  .card h3 { margin:0 0 6px; color:var(--ocean); font-size:1.05rem; }
+  .card p { margin:0; color:var(--muted); font-size:.95rem; }
+  .steps li { margin-bottom:10px; }
+  .chat { background:var(--white); border:1px solid var(--line); border-radius:14px; padding:20px; max-width:620px; }
+  .bubble { padding:10px 14px; border-radius:12px; margin:8px 0; max-width:85%; font-size:.95rem; }
+  .bot { background:var(--soft); border:1px solid var(--line); }
+  .user { background:var(--swan); color:var(--white); margin-left:auto; }
+  .label { font-size:.75rem; color:var(--muted); text-transform:uppercase; letter-spacing:.06em; margin-bottom:6px; }
+  form { display:grid; gap:14px; max-width:560px; }
+  label { font-size:.9rem; font-weight:600; color:var(--ink); display:grid; gap:6px; }
+  input, select, textarea { font:inherit; padding:11px 12px; border:1px solid var(--line); border-radius:8px; background:var(--white); color:var(--ink); }
+  button { font:inherit; font-weight:700; background:var(--swan); color:var(--white); border:0; padding:14px 22px; border-radius:8px; cursor:pointer; justify-self:start; }
   button:hover { background:var(--ocean); }
-  button.alt { background:#fff; color:var(--ocean); border:1px solid var(--ocean); }
-  button.mini { padding:4px 12px; font-size:.8rem; }
-  .err { color:#c0392b; font-size:.9rem; min-height:1.2em; }
-  .tabs { display:flex; gap:8px; flex-wrap:wrap; margin-bottom:16px; }
-  .tab { background:#fff; color:var(--ocean); border:1px solid var(--line); }
-  .tab.on { background:var(--ocean); color:#fff; border-color:var(--ocean); }
-  h2 { color:var(--ocean); margin:0 0 4px; font-size:1.3rem; }
-  .fld { margin:18px 0; }
-  .row { display:flex; align-items:baseline; gap:10px; flex-wrap:wrap; margin-bottom:6px; }
-  .row label { font-weight:700; color:var(--ocean); }
-  .hint { color:var(--muted); font-size:.85rem; flex:1; }
-  .cnt { color:var(--muted); font-size:.8rem; }
-  textarea { width:100%; padding:11px 12px; border:1px solid var(--line); border-radius:8px; font:inherit; font-size:.95rem; resize:vertical; }
-  .bar { display:flex; gap:10px; flex-wrap:wrap; align-items:center; margin-top:8px; }
-  .fine { color:var(--muted); font-size:.85rem; }
-  #toast { position:fixed; bottom:20px; left:50%; transform:translateX(-50%); background:var(--ink); color:#fff; padding:10px 18px; border-radius:8px; opacity:0; transition:opacity .2s; pointer-events:none; }
-  #toast.show { opacity:1; }
-  details { margin-top:22px; }
-  summary { cursor:pointer; font-weight:700; color:var(--ocean); }
+  .fine { font-size:.85rem; color:var(--muted); }
+  footer { background:var(--ink); color:#c9d6e0; padding:28px 0; font-size:.9rem; }
 </style>
 </head>
 <body>
+<header>
+  <div class="container"><img src="WSlogo.png" alt="The WebSwan logo"><strong>SwanDesk AI</strong></div>
+</header>
 
-<div id="gate">
-  <div class="box">
-    <h1 id="gt">Back office login</h1>
-    <input type="password" id="pw" placeholder="Password" autocomplete="current-password">
-    <input type="password" id="pw2" placeholder="Repeat password" hidden>
-    <div class="err" id="err"></div>
-    <button id="go">Enter</button>
-    <a class="back" id="gateback" href="#">&larr; Back to dashboard</a>
+<div class="hero">
+  <div class="container">
+    <span class="eyebrow">7-day hands-on demo</span>
+    <h1>Test your AI office<br>for one week.</h1>
+    <p class="lead">Try Jennifer, Eva, Jonathan and Rosie yourself before you decide. No contract, no long setup. Request your demo access below and our team will activate it.</p>
+    <span class="badge">7 days &middot; No commitment &middot; Testing only</span>
   </div>
 </div>
 
-<div id="app" hidden>
-  <header>
-    <strong>SwanDesk AI Back Office</strong>
-    <div class="hbtns">
-      <button class="alt mini" id="exit">Exit to dashboard</button>
-      <button class="alt mini" id="lock">Lock</button>
+<section>
+  <div class="container">
+    <h2>What you can test</h2>
+    <div class="grid">
+      <div class="card"><h3>Jennifer &mdash; Phone receptionist</h3><p>Call Jennifer directly and test how she answers, qualifies callers, and books appointments.</p></div>
+      <div class="card"><h3>Eva &mdash; Executive assistant</h3><p>Give Eva a research or admin task in your workspace and review the output.</p></div>
+      <div class="card"><h3>Jonathan &mdash; Legal &amp; compliance research</h3><p>Ask for an organized research summary and a first-draft checklist to review with your attorney.</p></div>
+      <div class="card"><h3>Rosie &mdash; Social media marketing</h3><p>Generate social posts and a Google Business Profile update in your workspace for review.</p></div>
     </div>
-  </header>
-  <main>
-    <div class="tabs" id="tabs"></div>
-    <div class="box">
-      <h2 id="title"></h2>
-      <div class="fine" id="saved"></div>
-      <div id="fields"></div>
-      <div class="bar">
-        <button id="save">Save</button>
-        <button class="alt" id="undo">Undo last save</button>
-        <button class="alt" id="copyall">Copy all four fields</button>
-      </div>
-      <details>
-        <summary>Backup and restore</summary>
-        <p class="fine">Your text is stored only in this browser. Copy a backup after every big change and keep it somewhere private.</p>
-        <textarea id="bk" rows="5" placeholder="Paste a backup here to restore it"></textarea>
-        <div class="bar"><button class="alt" id="bkcopy">Copy backup of all agents</button><button class="alt" id="bkrestore">Restore from pasted backup</button></div>
-      </details>
+  </div>
+</section>
+
+<section class="soft">
+  <div class="container">
+    <h2>How the 7 days work</h2>
+    <ol class="steps">
+      <li><strong>Day 1:</strong> We activate your demo workspace and send login details.</li>
+      <li><strong>Days 2&ndash;6:</strong> Test each assistant with sample tasks for your type of business.</li>
+      <li><strong>Day 7:</strong> Your demo access closes automatically. We schedule a short walkthrough to answer questions.</li>
+    </ol>
+    <p class="fine">Demo access is limited to testing and ends after 7 days. Your data is removed from the demo workspace when the trial closes. Live use requires a separate agreement.</p>
+  </div>
+</section>
+
+<section>
+  <div class="container">
+    <h2>Preview a sample conversation</h2>
+    <div class="chat">
+      <div class="label">Sample: Jennifer answering a new patient call (illustrative)</div>
+      <div class="bubble user">Hi, I'd like to schedule a cleaning. Do you have anything this week?</div>
+      <div class="bubble bot">Thanks for calling. I can help with that. We have openings Thursday at 10:00 AM and Friday at 2:30 PM. Which works better for you?</div>
+      <div class="bubble user">Friday at 2:30 works.</div>
+      <div class="bubble bot">Great, I've requested Friday at 2:30 PM for a cleaning. May I get your name and a good callback number so the office can confirm?</div>
     </div>
-    <p class="fine">Don't store API keys, passwords, or real client or patient information here.</p>
-  </main>
-</div>
-<div id="toast"></div>
+    <p class="fine">This is a static example, not a live call. Your demo uses your own sample scenarios.</p>
+  </div>
+</section>
 
-<script>
-// CHANGE THIS to the full web address of your clients' dashboard, for example:
-// "https://yoursite.netlify.app/demo/"  (keep the quotes)
-const DASHBOARD_URL = "index.html";
+<section class="soft" id="request">
+  <div class="container">
+    <h2>Request your 7-day demo</h2>
+    <form action="https://formspree.io/f/meaowdvq" method="POST">
+      <input type="hidden" name="_subject" value="New SwanDesk AI 7-day demo request">
+      <input type="text" name="_gotcha" style="display:none" tabindex="-1" autocomplete="off">
+      <label>Full name<input name="name" required></label>
+      <label>Business name<input name="business" required></label>
+      <label>Email<input type="email" name="email" required></label>
+      <label>Phone<input type="tel" name="phone"></label>
+      <label>Business type
+        <select name="business_type">
+          <option>Medical or dental practice</option>
+          <option>Law firm</option>
+          <option>Real estate or mortgage</option>
+          <option>Insurance agency</option>
+          <option>Other professional service</option>
+        </select>
+      </label>
+      <label>Which assistant interests you most?
+        <textarea name="interest" rows="3" placeholder="Jennifer, Eva, Jonathan, Rosie, or all four"></textarea>
+      </label>
+      <button type="submit">Request demo access</button>
+      <p class="fine">By submitting, you agree to be contacted about your demo. We won't share your information.</p>
+    </form>
+  </div>
+</section>
 
-const AGENTS=[["jennifer","Jennifer","Phone receptionist"],["eva","Eva","Executive assistant"],["jonathan","Jonathan","Legal & compliance research"],["rosie","Rosie","Social media marketing"]];
-const FIELDS=[["greeting","Greeting","What the agent says first.",3],["personality","Personality","Voice, tone, manner, what to do and avoid.",6],["prompt","Prompt","Core instructions and rules.",12],["script","Script","Step-by-step flow and sample lines.",12]];
-const K="wsbo_data",P="wsbo_pw",S="wsbo_salt",OK="wsbo_ok";
-const $=id=>document.getElementById(id);
-let data={},cur="jennifer";
-try{data=JSON.parse(localStorage.getItem(K))||{}}catch(e){}
-const persist=()=>localStorage.setItem(K,JSON.stringify(data));
-const esc=s=>s.replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");
-function toast(t){const e=$("toast");e.textContent=t;e.classList.add("show");setTimeout(()=>e.classList.remove("show"),1800)}
-async function hash(pw,salt){const b=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(salt+pw));return [...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,"0")).join("")}
-
-function goDashboard(){sessionStorage.removeItem(OK);location.href=DASHBOARD_URL}
-$("exit").onclick=goDashboard;
-$("gateback").onclick=e=>{e.preventDefault();goDashboard()};
-
-const first=!localStorage.getItem(P);
-$("gt").textContent=first?"Create your back office password":"Back office login";
-$("pw2").hidden=!first;
-const fail=m=>{$("err").textContent=m};
-$("go").onclick=async()=>{
-  const pw=$("pw").value;fail("");
-  if(first){
-    if(pw.length<8)return fail("Use at least 8 characters.");
-    if(pw!==$("pw2").value)return fail("Passwords don't match.");
-    const salt=crypto.getRandomValues(new Uint32Array(4)).join("-");
-    localStorage.setItem(S,salt);localStorage.setItem(P,await hash(pw,salt));openApp();
-  }else if(await hash(pw,localStorage.getItem(S))===localStorage.getItem(P)){openApp()}
-  else fail("Wrong password.");
-};
-$("pw").addEventListener("keydown",e=>{if(e.key==="Enter"&&!first)$("go").click()});
-$("pw2").addEventListener("keydown",e=>{if(e.key==="Enter")$("go").click()});
-function openApp(){sessionStorage.setItem(OK,"1");$("gate").hidden=true;$("app").hidden=false;render()}
-$("lock").onclick=()=>{sessionStorage.removeItem(OK);location.reload()};
-if(sessionStorage.getItem(OK)&&!first)openApp();
-
-function render(){
-  $("tabs").innerHTML=AGENTS.map(a=>`<button class="tab${a[0]===cur?" on":""}" data-a="${a[0]}">${a[1]}</button>`).join("");
-  const a=AGENTS.find(x=>x[0]===cur),d=data[cur]||{};
-  $("title").textContent=a[1]+" \u2014 "+a[2];
-  $("fields").innerHTML=FIELDS.map(f=>`<div class="fld"><div class="row"><label for="f_${f[0]}">${f[1]}</label><span class="hint">${f[2]}</span><span class="cnt" id="c_${f[0]}"></span><button class="alt mini" data-copy="${f[0]}">Copy</button></div><textarea id="f_${f[0]}" rows="${f[3]}">${esc(d[f[0]]||"")}</textarea></div>`).join("");
-  count();
-  $("saved").textContent=d.saved?"Last saved "+new Date(d.saved).toLocaleString():"Not saved yet";
-}
-function count(){FIELDS.forEach(f=>{const v=$("f_"+f[0]).value.trim();$("c_"+f[0]).textContent=(v?v.split(/\s+/).length:0)+" words"})}
-const val=k=>$("f_"+k).value;
-const copy=t=>navigator.clipboard.writeText(t).then(()=>toast("Copied"),()=>toast("Copy blocked by browser"));
-
-$("tabs").onclick=e=>{const a=e.target.dataset.a;if(a){cur=a;render()}};
-$("fields").oninput=count;
-$("fields").onclick=e=>{const k=e.target.dataset.copy;if(k)copy(val(k))};
-$("save").onclick=()=>{
-  const d=data[cur]||{},prev={},n={};
-  FIELDS.forEach(f=>{prev[f[0]]=d[f[0]]||"";n[f[0]]=val(f[0])});
-  n.prev=prev;n.saved=Date.now();data[cur]=n;persist();render();toast("Saved");
-};
-$("undo").onclick=()=>{
-  const d=data[cur];if(!d||!d.prev)return toast("Nothing to undo");
-  const n={prev:{}};FIELDS.forEach(f=>{n.prev[f[0]]=d[f[0]]||"";n[f[0]]=d.prev[f[0]]||""});
-  n.saved=Date.now();data[cur]=n;persist();render();toast("Reverted to previous save");
-};
-$("copyall").onclick=()=>{
-  const a=AGENTS.find(x=>x[0]===cur);
-  copy(FIELDS.map(f=>"## "+a[1]+" \u2014 "+f[1]+"\n"+val(f[0])).join("\n\n"));
-};
-$("bkcopy").onclick=()=>copy(JSON.stringify(data));
-$("bkrestore").onclick=()=>{
-  try{const o=JSON.parse($("bk").value);if(typeof o!=="object"||!o)throw 0;data=o;persist();render();toast("Restored")}
-  catch(e){toast("That isn't a valid backup")}
-};
-</script>
+<footer>
+  <div class="container">&copy; 2026 The WebSwan. SwanDesk AI demo. Testing use only.</div>
+</footer>
 </body>
 </html>
