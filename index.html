@@ -9,12 +9,14 @@
   :root { --swan:#1182F0; --ocean:#0B5C8D; --mint:#B5E5C5; --ink:#15202B; --muted:#5B6B78; --soft:#F3FAF6; --line:#D9E6EE; color-scheme: light; }
   * { box-sizing:border-box; }
   body { margin:0; font-family:-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif; color:var(--ink); background:var(--soft); line-height:1.5; }
-  header { background:var(--swan); color:#fff; padding:14px 20px; display:flex; justify-content:space-between; align-items:center; }
+  header { background:var(--swan); color:#fff; padding:14px 20px; display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap; }
   header strong { font-size:1.1rem; }
+  .hbtns { display:flex; gap:8px; }
   main { max-width:920px; margin:0 auto; padding:20px; }
   .box { background:#fff; border:1px solid var(--line); border-radius:12px; padding:20px; }
   #gate { max-width:380px; margin:12vh auto; padding:0 20px; }
   #gate h1 { color:var(--ocean); font-size:1.4rem; margin:0 0 14px; }
+  #gate .back { display:block; text-align:center; margin-top:14px; color:var(--ocean); font-size:.9rem; }
   input[type=password] { width:100%; padding:11px 12px; margin-bottom:10px; border:1px solid var(--line); border-radius:8px; font:inherit; }
   button { font:inherit; font-weight:700; background:var(--swan); color:#fff; border:0; padding:10px 18px; border-radius:8px; cursor:pointer; }
   button:hover { background:var(--ocean); }
@@ -48,11 +50,18 @@
     <input type="password" id="pw2" placeholder="Repeat password" hidden>
     <div class="err" id="err"></div>
     <button id="go">Enter</button>
+    <a class="back" id="gateback" href="#">&larr; Back to dashboard</a>
   </div>
 </div>
 
 <div id="app" hidden>
-  <header><strong>SwanDesk AI Back Office</strong><button class="alt mini" id="lock">Lock</button></header>
+  <header>
+    <strong>SwanDesk AI Back Office</strong>
+    <div class="hbtns">
+      <button class="alt mini" id="exit">Exit to dashboard</button>
+      <button class="alt mini" id="lock">Lock</button>
+    </div>
+  </header>
   <main>
     <div class="tabs" id="tabs"></div>
     <div class="box">
@@ -77,6 +86,10 @@
 <div id="toast"></div>
 
 <script>
+// CHANGE THIS to the full web address of your clients' dashboard, for example:
+// "https://yoursite.netlify.app/demo/"  (keep the quotes)
+const DASHBOARD_URL = "index.html";
+
 const AGENTS=[["jennifer","Jennifer","Phone receptionist"],["eva","Eva","Executive assistant"],["jonathan","Jonathan","Legal & compliance research"],["rosie","Rosie","Social media marketing"]];
 const FIELDS=[["greeting","Greeting","What the agent says first.",3],["personality","Personality","Voice, tone, manner, what to do and avoid.",6],["prompt","Prompt","Core instructions and rules.",12],["script","Script","Step-by-step flow and sample lines.",12]];
 const K="wsbo_data",P="wsbo_pw",S="wsbo_salt",OK="wsbo_ok";
@@ -87,6 +100,10 @@ const persist=()=>localStorage.setItem(K,JSON.stringify(data));
 const esc=s=>s.replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");
 function toast(t){const e=$("toast");e.textContent=t;e.classList.add("show");setTimeout(()=>e.classList.remove("show"),1800)}
 async function hash(pw,salt){const b=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(salt+pw));return [...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,"0")).join("")}
+
+function goDashboard(){sessionStorage.removeItem(OK);location.href=DASHBOARD_URL}
+$("exit").onclick=goDashboard;
+$("gateback").onclick=e=>{e.preventDefault();goDashboard()};
 
 const first=!localStorage.getItem(P);
 $("gt").textContent=first?"Create your back office password":"Back office login";
