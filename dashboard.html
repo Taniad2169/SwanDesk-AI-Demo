@@ -384,6 +384,8 @@
     var cfg = (client.agents && client.agents[agentId]) || {};
     var parts = [];
     if (client.business) parts.push('Business: ' + client.business + (client.industry ? ' (' + client.industry + ')' : ''));
+    if (client.address) parts.push('Physical address: ' + client.address);
+    if (client.hours) parts.push('Hours of operation: ' + client.hours);
     if (cfg.greeting) parts.push('Preferred greeting style: ' + cfg.greeting);
     if (cfg.personality) parts.push('Personality: ' + cfg.personality);
     if (cfg.prompt) parts.push('Instructions: ' + cfg.prompt);
