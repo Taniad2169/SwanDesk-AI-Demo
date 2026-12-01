@@ -1,0 +1,10 @@
+{
+  "name": "swandesk-ai-demo",
+  "private": true,
+  "version": "1.0.0",
+  "description": "SwanDesk AI 7-day demo platform",
+  "dependencies": {
+    "@anthropic-ai/sdk": "^0.32.1",
+    "@netlify/functions": "^2.8.1"
+  }
+}

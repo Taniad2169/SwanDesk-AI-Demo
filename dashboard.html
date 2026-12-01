@@ -1,0 +1,376 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<title>SwanDesk AI | Your Demo Workspace</title>
+<style>
+  :root { --swan:#1182F0; --ocean:#0B5C8D; --mint:#B5E5C5; --white:#FFFFFF; --ink:#15202B; --muted:#5B6B78; --soft:#F3FAF6; --line:#D9E6EE; --warn:#B4541A; --warnbg:#FFF3E8; color-scheme: light; }
+  * { box-sizing: border-box; }
+  body { margin:0; font-family:-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif; color:var(--ink); line-height:1.55; background:var(--soft); }
+  header { background:var(--swan); color:var(--white); }
+  .hd-inner { max-width:1040px; margin:0 auto; padding:14px 20px; display:flex; align-items:center; gap:14px; flex-wrap:wrap; }
+  header img { height:34px; }
+  .hd-biz { font-weight:700; flex:1; min-width:160px; }
+  .hd-biz small { display:block; font-weight:500; opacity:.85; font-size:.78rem; }
+  .pill { background:rgba(255,255,255,.18); border-radius:999px; padding:6px 14px; font-size:.82rem; font-weight:700; }
+  .pill.urgent { background:#F2A341; color:#3a2300; }
+  .exit { color:var(--white); text-decoration:none; font-size:.85rem; border:1px solid rgba(255,255,255,.6); padding:6px 12px; border-radius:8px; }
+  main { max-width:1040px; margin:0 auto; padding:22px 20px 60px; }
+  .tabs { display:flex; gap:8px; flex-wrap:wrap; margin-bottom:18px; }
+  .tab { background:var(--white); border:1px solid var(--line); padding:10px 16px; border-radius:10px; cursor:pointer; font-weight:700; color:var(--ocean); font-size:.92rem; }
+  .tab.active { background:var(--swan); color:var(--white); border-color:var(--swan); }
+  .panel { display:none; background:var(--white); border:1px solid var(--line); border-radius:14px; padding:22px; }
+  .panel.active { display:block; }
+  .panel h2 { margin:0 0 4px; color:var(--ocean); }
+  .panel .sub { color:var(--muted); font-size:.92rem; margin:0 0 18px; }
+  .chat-log { border:1px solid var(--line); border-radius:12px; background:var(--soft); padding:14px; max-height:420px; overflow-y:auto; margin-bottom:12px; }
+  .msg { padding:10px 14px; border-radius:12px; margin:8px 0; max-width:85%; font-size:.95rem; white-space:pre-wrap; }
+  .msg.user { background:var(--swan); color:var(--white); margin-left:auto; }
+  .msg.bot { background:var(--white); border:1px solid var(--line); }
+  .msg.bot .cites { display:block; margin-top:8px; font-size:.78rem; color:var(--muted); }
+  .msg.bot .cites a { color:var(--ocean); }
+  .msg.sys { background:var(--warnbg); color:var(--warn); border:1px dashed var(--warn); font-size:.88rem; }
+  .composer { display:flex; gap:10px; }
+  .composer textarea { flex:1; font:inherit; padding:11px 12px; border:1px solid var(--line); border-radius:8px; resize:vertical; min-height:48px; }
+  .composer button, .btn { font:inherit; font-weight:700; background:var(--swan); color:var(--white); border:0; padding:12px 18px; border-radius:8px; cursor:pointer; }
+  .composer button:hover, .btn:hover { background:var(--ocean); }
+  .btn.alt { background:var(--white); color:var(--ocean); border:1px solid var(--ocean); }
+  .btn.small { padding:8px 12px; font-size:.85rem; }
+  .note { background:var(--warnbg); border:1px solid #F2D2B4; color:var(--warn); border-radius:10px; padding:12px 14px; font-size:.88rem; margin-bottom:16px; }
+  .locked-screen { max-width:520px; margin:60px auto; background:var(--white); border:1px solid var(--line); border-radius:14px; padding:32px; text-align:center; }
+  .approved-list { margin-top:16px; border-top:1px solid var(--line); padding-top:14px; }
+  .approved-item { background:var(--soft); border:1px solid var(--line); border-radius:10px; padding:12px; margin-bottom:10px; font-size:.9rem; white-space:pre-wrap; }
+  .approved-item .tag { display:inline-block; background:var(--mint); color:var(--ocean); font-weight:700; font-size:.72rem; text-transform:uppercase; padding:2px 8px; border-radius:999px; margin-bottom:6px; }
+  .call-number { font-size:1.6rem; font-weight:800; color:var(--ocean); letter-spacing:.02em; }
+  textarea.wide { width:100%; font:inherit; padding:11px 12px; border:1px solid var(--line); border-radius:8px; min-height:90px; }
+  .field { margin-bottom:14px; }
+  .field label { font-weight:700; font-size:.9rem; display:block; margin-bottom:6px; color:var(--ink); }
+  .spinner { display:inline-block; font-size:.88rem; color:var(--muted); }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="hd-inner">
+    <img src="WSlogo.png" alt="The WebSwan logo">
+    <div class="hd-biz" id="hdBiz">Your SwanDesk AI Demo<small id="hdSub">7-day trial</small></div>
+    <span class="pill" id="daysPill">—</span>
+    <a class="exit" href="index.html">Exit</a>
+  </div>
+</header>
+
+<main id="app">
+  <!-- Filled by JS: either the locked/no-demo screen or the working dashboard -->
+</main>
+
+<script>
+(function () {
+  var STORE_KEY = 'sd_client_v1';
+
+  function b64urlDecode(str) {
+    str = str.replace(/-/g, '+').replace(/_/g, '/');
+    while (str.length % 4) str += '=';
+    return decodeURIComponent(escape(atob(str)));
+  }
+
+  function loadClient() {
+    try {
+      var raw = localStorage.getItem(STORE_KEY);
+      return raw ? JSON.parse(raw) : null;
+    } catch (e) { return null; }
+  }
+
+  function saveClient(data) {
+    localStorage.setItem(STORE_KEY, JSON.stringify(data));
+  }
+
+  // --- Activation via personalized link: #setup=<base64 json> ---
+  var hash = window.location.hash || '';
+  if (hash.indexOf('#setup=') === 0) {
+    try {
+      var payload = JSON.parse(b64urlDecode(hash.slice(7)));
+      var existing = loadClient();
+      payload.activatedAt = (existing && existing.activatedAt) || new Date().toISOString();
+      saveClient(payload);
+      history.replaceState(null, '', window.location.pathname);
+    } catch (e) {
+      console.error('Could not read setup link', e);
+    }
+  }
+
+  var client = loadClient();
+  var app = document.getElementById('app');
+
+  if (!client) {
+    app.innerHTML =
+      '<div class="locked-screen">' +
+      '<h2 style="color:var(--ocean)">No active demo found</h2>' +
+      '<p style="color:var(--muted)">This looks like a fresh browser or device, or your demo link hasn\'t been opened here yet. ' +
+      'Use the personalized link WebSwan sent you to activate your workspace, or request a demo to get started.</p>' +
+      '<a class="btn" href="index.html#request">Request a demo</a>' +
+      '</div>';
+    return;
+  }
+
+  var trialDays = client.trialDays || 7;
+  var activated = new Date(client.activatedAt);
+  var trialEnd = new Date(activated.getTime() + trialDays * 24 * 60 * 60 * 1000);
+  var now = new Date();
+  var msLeft = trialEnd - now;
+  var daysLeft = Math.max(0, Math.ceil(msLeft / (24 * 60 * 60 * 1000)));
+
+  document.getElementById('hdBiz').innerHTML =
+    (client.business || 'Your business') + '<small>Activated ' + activated.toLocaleDateString() + '</small>';
+
+  var pill = document.getElementById('daysPill');
+  if (msLeft <= 0) {
+    pill.textContent = 'Trial ended';
+    pill.classList.add('urgent');
+  } else {
+    pill.textContent = daysLeft + ' day' + (daysLeft === 1 ? '' : 's') + ' left';
+    if (daysLeft <= 2) pill.classList.add('urgent');
+  }
+
+  if (msLeft <= 0) {
+    app.innerHTML =
+      '<div class="locked-screen">' +
+      '<h2 style="color:var(--ocean)">Your 7-day trial has ended</h2>' +
+      '<p style="color:var(--muted)">Thanks for testing Jennifer, Eva, Jonathan and Rosie! Your demo data stays on this device ' +
+      'for a short time, but workspace access is closed. Reach out to WebSwan to go live and keep your setup.</p>' +
+      '<a class="btn" href="index.html#request">Talk to WebSwan</a>' +
+      '</div>';
+    return;
+  }
+
+  // --- Build the working dashboard ---
+  var agents = [
+    { id: 'jennifer', label: 'Jennifer · Receptionist' },
+    { id: 'eva', label: 'Eva · Executive Assistant' },
+    { id: 'jonathan', label: 'Jonathan · Legal Research' },
+    { id: 'rosie', label: 'Rosie · Social Marketing' }
+  ];
+
+  var tabsHtml = agents.map(function (a, i) {
+    return '<div class="tab' + (i === 0 ? ' active' : '') + '" data-tab="' + a.id + '">' + a.label + '</div>';
+  }).join('');
+
+  app.innerHTML = '<div class="tabs">' + tabsHtml + '</div><div id="panels"></div>';
+  var panels = document.getElementById('panels');
+
+  panels.innerHTML =
+    panelJennifer() + panelEva() + panelJonathan() + panelRosie();
+
+  document.querySelectorAll('.tab').forEach(function (t) {
+    t.addEventListener('click', function () {
+      document.querySelectorAll('.tab').forEach(function (x) { x.classList.remove('active'); });
+      document.querySelectorAll('.panel').forEach(function (x) { x.classList.remove('active'); });
+      t.classList.add('active');
+      document.getElementById('panel-' + t.dataset.tab).classList.add('active');
+    });
+  });
+
+  document.getElementById('panel-' + agents[0].id).classList.add('active');
+
+  // ---------- Panel builders ----------
+  function panelJennifer() {
+    var number = client.jennifer_number || '+1 (978) 381-8982';
+    return '<div class="panel" id="panel-jennifer">' +
+      '<h2>Jennifer — your AI receptionist</h2>' +
+      '<p class="sub">Call the number below to test Jennifer live. She answers as your receptionist, qualifies the caller and books appointments.</p>' +
+      '<div class="call-number">' + number + '</div>' +
+      '<p class="sub" style="margin-top:14px">This number is live for your demo window only.</p>' +
+      '<div class="note">Automatic call recordings and playback here turn on once your phone line is fully connected at setup. ' +
+      'For now, call Jennifer and WebSwan will share the recording with you directly — or jot notes below after each test call.</div>' +
+      '<div class="field"><label>Your call notes (saved on this device only)</label>' +
+      '<textarea class="wide" id="jenniferNotes" placeholder="e.g. Called at 2:15pm, asked about booking a cleaning, Jennifer handled it well...">' +
+      (client.jennifer_notes || '') + '</textarea></div>' +
+      '<button class="btn small" id="saveJenniferNotes">Save notes</button>' +
+      '</div>';
+  }
+
+  function panelEva() { return chatPanel('eva', 'Eva — your AI executive assistant',
+    'Ask Eva to research something, draft a message, or organize a task. She can’t yet read your real inbox/calendar in this demo — paste in anything you want her to work from.'); }
+
+  function panelJonathan() { return chatPanel('jonathan', 'Jonathan — legal &amp; compliance research',
+    'Ask Jonathan to research a compliance topic or draft a first-pass report. He searches the web for you and writes it up — always have your attorney review before you rely on it.',
+    true); }
+
+  function panelRosie() { return chatPanel('rosie', 'Rosie — social media marketing',
+    'Tell Rosie what you want to post about. She’ll draft the copy — approve what you like and it’s saved below, ready to publish once your social accounts are connected.',
+    false, true); }
+
+  function chatPanel(id, title, sub, withDownload, withApprove) {
+    var extra = '';
+    if (withDownload) extra += '<button class="btn small alt" id="dl-' + id + '" type="button">Download last reply as report</button> ';
+    return '<div class="panel" id="panel-' + id + '">' +
+      '<h2>' + title + '</h2><p class="sub">' + sub + '</p>' +
+      '<div class="chat-log" id="log-' + id + '"></div>' +
+      '<div class="composer"><textarea id="input-' + id + '" placeholder="Type a message..."></textarea>' +
+      '<button id="send-' + id + '" type="button">Send</button></div>' +
+      '<div style="margin-top:10px">' + extra + '</div>' +
+      (withApprove ? '<div class="approved-list"><h3 style="color:var(--ocean);font-size:1rem">Approved content</h3><div id="approved-' + id + '"></div></div>' : '') +
+      '</div>';
+  }
+
+  // ---------- Jennifer notes ----------
+  var jennBtn = document.getElementById('saveJenniferNotes');
+  if (jennBtn) {
+    jennBtn.addEventListener('click', function () {
+      client.jennifer_notes = document.getElementById('jenniferNotes').value;
+      saveClient(client);
+      jennBtn.textContent = 'Saved ✓';
+      setTimeout(function () { jennBtn.textContent = 'Save notes'; }, 1500);
+    });
+  }
+
+  // ---------- Chat agents: Eva, Jonathan, Rosie ----------
+  ['eva', 'jonathan', 'rosie'].forEach(setupChatAgent);
+
+  function chatHistoryKey(id) { return 'sd_chat_' + id + '_v1'; }
+  function approvedKey(id) { return 'sd_approved_' + id + '_v1'; }
+
+  function getHistory(id) {
+    try { return JSON.parse(localStorage.getItem(chatHistoryKey(id)) || '[]'); } catch (e) { return []; }
+  }
+  function setHistory(id, h) { localStorage.setItem(chatHistoryKey(id), JSON.stringify(h)); }
+
+  function getApproved(id) {
+    try { return JSON.parse(localStorage.getItem(approvedKey(id)) || '[]'); } catch (e) { return []; }
+  }
+  function setApproved(id, list) { localStorage.setItem(approvedKey(id), JSON.stringify(list)); }
+
+  function renderLog(id) {
+    var log = document.getElementById('log-' + id);
+    var history = getHistory(id);
+    if (history.length === 0) {
+      log.innerHTML = '<div class="msg sys">Say hello to get started — ' + id.charAt(0).toUpperCase() + id.slice(1) + ' is ready.</div>';
+      return;
+    }
+    log.innerHTML = history.map(function (m, idx) {
+      if (m.role === 'user') return '<div class="msg user">' + escapeHtml(m.content) + '</div>';
+      var cites = (m.citations && m.citations.length)
+        ? '<span class="cites">Sources: ' + m.citations.map(function (u) { return '<a href="' + u + '" target="_blank" rel="noopener">' + escapeHtml(u.replace(/^https?:\/\//, '').split('/')[0]) + '</a>'; }).join(', ') + '</span>'
+        : '';
+      var approveBtn = (id === 'rosie') ? ' <button class="btn small" data-approve="' + idx + '" style="margin-top:8px">Approve this content</button>' : '';
+      return '<div class="msg bot">' + escapeHtml(m.content) + cites + approveBtn + '</div>';
+    }).join('');
+    log.scrollTop = log.scrollHeight;
+
+    if (id === 'rosie') {
+      log.querySelectorAll('[data-approve]').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          var idx = Number(btn.dataset.approve);
+          var text = history[idx].content;
+          var list = getApproved(id);
+          list.push({ text: text, approvedAt: new Date().toISOString() });
+          setApproved(id, list);
+          renderApproved(id);
+          btn.textContent = 'Approved ✓';
+          btn.disabled = true;
+        });
+      });
+    }
+  }
+
+  function renderApproved(id) {
+    var box = document.getElementById('approved-' + id);
+    if (!box) return;
+    var list = getApproved(id);
+    if (list.length === 0) { box.innerHTML = '<p class="sub">Nothing approved yet.</p>'; return; }
+    box.innerHTML = list.slice().reverse().map(function (item) {
+      return '<div class="approved-item"><span class="tag">Ready to publish</span><br>' + escapeHtml(item.text) + '</div>';
+    }).join('');
+  }
+
+  function escapeHtml(s) {
+    return String(s).replace(/[&<>"']/g, function (c) {
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+    });
+  }
+
+  function setupChatAgent(id) {
+    renderLog(id);
+    if (id === 'rosie') renderApproved(id);
+
+    var sendBtn = document.getElementById('send-' + id);
+    var input = document.getElementById('input-' + id);
+
+    function send() {
+      var text = input.value.trim();
+      if (!text) return;
+      var history = getHistory(id);
+      history.push({ role: 'user', content: text });
+      setHistory(id, history);
+      renderLog(id);
+      input.value = '';
+      sendBtn.disabled = true;
+      sendBtn.textContent = 'Thinking...';
+
+      var clientPrompt = buildClientPrompt(id);
+
+      fetch('/api/ask-agent', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ agent: id, clientPrompt: clientPrompt, messages: history })
+      })
+        .then(function (r) { return r.json(); })
+        .then(function (data) {
+          var h = getHistory(id);
+          if (data.error) {
+            h.push({ role: 'assistant', content: 'Sorry — something went wrong reaching ' + id.charAt(0).toUpperCase() + id.slice(1) + ': ' + data.error });
+          } else {
+            h.push({ role: 'assistant', content: data.reply, citations: data.citations || [] });
+          }
+          setHistory(id, h);
+          renderLog(id);
+        })
+        .catch(function (err) {
+          var h = getHistory(id);
+          h.push({ role: 'assistant', content: 'Network error reaching the server. Please try again in a moment.' });
+          setHistory(id, h);
+          renderLog(id);
+        })
+        .finally(function () {
+          sendBtn.disabled = false;
+          sendBtn.textContent = 'Send';
+        });
+    }
+
+    sendBtn.addEventListener('click', send);
+    input.addEventListener('keydown', function (e) {
+      if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send(); }
+    });
+
+    if (id === 'jonathan') {
+      var dl = document.getElementById('dl-jonathan');
+      if (dl) {
+        dl.addEventListener('click', function () {
+          var history = getHistory('jonathan');
+          var last = [].concat(history).reverse().find(function (m) { return m.role === 'assistant'; });
+          if (!last) { alert('Ask Jonathan something first.'); return; }
+          var blob = new Blob([last.content], { type: 'text/markdown' });
+          var a = document.createElement('a');
+          a.href = URL.createObjectURL(blob);
+          a.download = 'jonathan-report-' + Date.now() + '.md';
+          a.click();
+        });
+      }
+    }
+  }
+
+  function buildClientPrompt(agentId) {
+    var cfg = (client.agents && client.agents[agentId]) || {};
+    var parts = [];
+    if (client.business) parts.push('Business: ' + client.business + (client.industry ? ' (' + client.industry + ')' : ''));
+    if (cfg.greeting) parts.push('Preferred greeting style: ' + cfg.greeting);
+    if (cfg.personality) parts.push('Personality: ' + cfg.personality);
+    if (cfg.prompt) parts.push('Instructions: ' + cfg.prompt);
+    if (cfg.script) parts.push('Reference script: ' + cfg.script);
+    return parts.join('\n');
+  }
+})();
+</script>
+</body>
+</html>

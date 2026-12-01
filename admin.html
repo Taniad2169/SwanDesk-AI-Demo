@@ -1,0 +1,190 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>SwanDesk AI | Staff Setup</title>
+<style>
+  :root { --swan:#1182F0; --ocean:#0B5C8D; --mint:#B5E5C5; --white:#FFFFFF; --ink:#15202B; --muted:#5B6B78; --soft:#F3FAF6; --line:#D9E6EE; }
+  * { box-sizing:border-box; }
+  body { margin:0; font-family:-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif; color:var(--ink); background:var(--soft); }
+  .wrap { max-width:760px; margin:0 auto; padding:30px 20px 70px; }
+  h1 { color:var(--ocean); font-size:1.5rem; }
+  .card { background:var(--white); border:1px solid var(--line); border-radius:14px; padding:24px; margin-bottom:22px; }
+  .field { margin-bottom:14px; }
+  .field label { font-weight:700; font-size:.88rem; display:block; margin-bottom:6px; }
+  input, select, textarea { width:100%; font:inherit; padding:10px 12px; border:1px solid var(--line); border-radius:8px; }
+  textarea { min-height:70px; resize:vertical; }
+  .row2 { display:grid; grid-template-columns:1fr 1fr; gap:14px; }
+  fieldset { border:1px solid var(--line); border-radius:12px; margin-bottom:16px; padding:14px; }
+  legend { font-weight:800; color:var(--ocean); padding:0 6px; }
+  button { font:inherit; font-weight:700; background:var(--swan); color:var(--white); border:0; padding:12px 20px; border-radius:8px; cursor:pointer; }
+  button:hover { background:var(--ocean); }
+  #linkOut { margin-top:16px; padding:14px; background:var(--soft); border:1px dashed var(--ocean); border-radius:10px; word-break:break-all; font-size:.85rem; display:none; }
+  #lockScreen { max-width:360px; margin:80px auto; text-align:center; }
+  .hint { color:var(--muted); font-size:.85rem; }
+</style>
+</head>
+<body>
+
+<div id="lockScreen">
+  <h2 style="color:#0B5C8D">SwanDesk AI — Staff only</h2>
+  <div class="field"><input id="pwInput" type="password" placeholder="Enter staff password"></div>
+  <button id="pwBtn">Unlock</button>
+  <p class="hint" id="pwHint"></p>
+</div>
+
+<div class="wrap" id="wrap" style="display:none">
+  <h1>Create a client demo</h1>
+  <p class="hint">Fill this in for a new 7-day-trial prospect, then generate their personal link and send it to them. Opening the link once activates their 7-day clock and saves everything to their own browser — nothing is stored on your server yet.</p>
+
+  <div class="card">
+    <fieldset>
+      <legend>Client</legend>
+      <div class="row2">
+        <div class="field"><label>Contact name</label><input id="contact"></div>
+        <div class="field"><label>Business name</label><input id="business"></div>
+      </div>
+      <div class="row2">
+        <div class="field"><label>Email</label><input id="email" type="email"></div>
+        <div class="field"><label>Phone</label><input id="phone" type="tel"></div>
+      </div>
+      <div class="row2">
+        <div class="field"><label>Industry</label>
+          <select id="industry">
+            <option>Medical or dental practice</option>
+            <option>Law firm</option>
+            <option>Real estate or mortgage</option>
+            <option>Insurance agency</option>
+            <option>Other professional service</option>
+          </select>
+        </div>
+        <div class="field"><label>Trial length (days)</label><input id="trialDays" type="number" value="7" min="1" max="30"></div>
+      </div>
+      <div class="field"><label>Jennifer's demo phone number for this client</label><input id="jenniferNumber" value="+1 (978) 381-8982"></div>
+    </fieldset>
+
+    <fieldset>
+      <legend>Jennifer — Receptionist</legend>
+      <div class="field"><label>Greeting</label><textarea id="jennifer_greeting"></textarea></div>
+      <div class="field"><label>Personality</label><textarea id="jennifer_personality"></textarea></div>
+      <div class="field"><label>Prompt</label><textarea id="jennifer_prompt"></textarea></div>
+      <div class="field"><label>Script</label><textarea id="jennifer_script"></textarea></div>
+    </fieldset>
+
+    <fieldset>
+      <legend>Eva — Executive Assistant</legend>
+      <div class="field"><label>Greeting</label><textarea id="eva_greeting"></textarea></div>
+      <div class="field"><label>Personality</label><textarea id="eva_personality"></textarea></div>
+      <div class="field"><label>Prompt</label><textarea id="eva_prompt"></textarea></div>
+      <div class="field"><label>Script</label><textarea id="eva_script"></textarea></div>
+    </fieldset>
+
+    <fieldset>
+      <legend>Jonathan — Legal Research</legend>
+      <div class="field"><label>Greeting</label><textarea id="jonathan_greeting"></textarea></div>
+      <div class="field"><label>Personality</label><textarea id="jonathan_personality"></textarea></div>
+      <div class="field"><label>Prompt</label><textarea id="jonathan_prompt"></textarea></div>
+      <div class="field"><label>Script</label><textarea id="jonathan_script"></textarea></div>
+    </fieldset>
+
+    <fieldset>
+      <legend>Rosie — Social Marketing</legend>
+      <div class="field"><label>Greeting</label><textarea id="rosie_greeting"></textarea></div>
+      <div class="field"><label>Personality</label><textarea id="rosie_personality"></textarea></div>
+      <div class="field"><label>Prompt</label><textarea id="rosie_prompt"></textarea></div>
+      <div class="field"><label>Script</label><textarea id="rosie_script"></textarea></div>
+    </fieldset>
+
+    <button id="genBtn">Generate demo link</button>
+    <div id="linkOut"></div>
+  </div>
+</div>
+
+<script>
+(function () {
+  var PW_HASH_KEY = 'sd_admin_pw_hash_v1';
+
+  function sha256(str) {
+    var enc = new TextEncoder().encode(str);
+    return crypto.subtle.digest('SHA-256', enc).then(function (buf) {
+      return Array.from(new Uint8Array(buf)).map(function (b) { return b.toString(16).padStart(2, '0'); }).join('');
+    });
+  }
+
+  var lock = document.getElementById('lockScreen');
+  var wrap = document.getElementById('wrap');
+  var pwInput = document.getElementById('pwInput');
+  var pwHint = document.getElementById('pwHint');
+
+  var storedHash = localStorage.getItem(PW_HASH_KEY);
+  if (!storedHash) {
+    pwHint.textContent = 'First time here: type a new staff password to set it.';
+  }
+
+  document.getElementById('pwBtn').addEventListener('click', function () {
+    var val = pwInput.value;
+    if (!val) return;
+    sha256(val).then(function (hash) {
+      var saved = localStorage.getItem(PW_HASH_KEY);
+      if (!saved) {
+        localStorage.setItem(PW_HASH_KEY, hash);
+        lock.style.display = 'none';
+        wrap.style.display = 'block';
+      } else if (saved === hash) {
+        lock.style.display = 'none';
+        wrap.style.display = 'block';
+      } else {
+        pwHint.textContent = 'Wrong password.';
+      }
+    });
+  });
+  pwInput.addEventListener('keydown', function (e) { if (e.key === 'Enter') document.getElementById('pwBtn').click(); });
+
+  function b64urlEncode(str) {
+    var b64 = btoa(unescape(encodeURIComponent(str)));
+    return b64;
+  }
+
+  document.getElementById('genBtn').addEventListener('click', function () {
+    function agentCfg(id) {
+      return {
+        greeting: document.getElementById(id + '_greeting').value,
+        personality: document.getElementById(id + '_personality').value,
+        prompt: document.getElementById(id + '_prompt').value,
+        script: document.getElementById(id + '_script').value
+      };
+    }
+
+    var payload = {
+      contact: document.getElementById('contact').value,
+      business: document.getElementById('business').value,
+      email: document.getElementById('email').value,
+      phone: document.getElementById('phone').value,
+      industry: document.getElementById('industry').value,
+      trialDays: Number(document.getElementById('trialDays').value) || 7,
+      jennifer_number: document.getElementById('jenniferNumber').value,
+      agents: {
+        jennifer: agentCfg('jennifer'),
+        eva: agentCfg('eva'),
+        jonathan: agentCfg('jonathan'),
+        rosie: agentCfg('rosie')
+      }
+    };
+
+    if (!payload.business) { alert('Business name is required.'); return; }
+
+    var encoded = b64urlEncode(JSON.stringify(payload));
+    var url = window.location.origin + window.location.pathname.replace(/admin\.html$/, '') + 'dashboard.html#setup=' + encoded;
+
+    var out = document.getElementById('linkOut');
+    out.style.display = 'block';
+    out.innerHTML = '<strong>Send this link to ' + (payload.contact || 'the client') +
+      ':</strong><br><br><input readonly value="' + url.replace(/"/g, '&quot;') + '" style="width:100%" onclick="this.select()">' +
+      '<br><br><span class="hint">Their 7-day clock starts the moment they first open this link.</span>';
+  });
+})();
+</script>
+</body>
+</html>
