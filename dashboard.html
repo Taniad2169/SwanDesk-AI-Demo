@@ -157,7 +157,7 @@
   var agents = [
     { id: 'jennifer', label: 'Jennifer · Receptionist', avatar: 'jennifer.gif' },
     { id: 'eva', label: 'Eva · Executive Assistant', avatar: 'eva.gif' },
-    { id: 'jonathan', label: 'Jonathan · Legal Research', avatar: null },
+    { id: 'jonathan', label: 'Jonathan · Legal Research', avatar: 'jonathan.gif' },
     { id: 'rosie', label: 'Rosie · Social Marketing', avatar: 'rosie.gif' }
   ];
 
@@ -211,7 +211,7 @@
 
   function panelJonathan() { return chatPanel('jonathan', 'Jonathan — legal &amp; compliance research',
     'Ask Jonathan to research a compliance topic or draft a first-pass report. He searches the web for you and writes it up — always have your attorney review before you rely on it.',
-    true); }
+    true, false, 'jonathan.gif'); }
 
   function panelRosie() { return chatPanel('rosie', 'Rosie — social media marketing',
     'Tell Rosie what you want to post about. She’ll draft the copy — approve what you like and it’s saved below, ready to publish once your social accounts are connected.',
@@ -257,7 +257,7 @@
   }
   function setApproved(id, list) { localStorage.setItem(approvedKey(id), JSON.stringify(list)); }
 
-  var AGENT_AVATARS = { eva: 'eva.gif', rosie: 'rosie.gif', jennifer: 'jennifer.gif' };
+  var AGENT_AVATARS = { eva: 'eva.gif', rosie: 'rosie.gif', jennifer: 'jennifer.gif', jonathan: 'jonathan.gif' };
 
   function renderLog(id) {
     var log = document.getElementById('log-' + id);
