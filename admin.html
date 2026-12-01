@@ -98,7 +98,9 @@
     </fieldset>
 
     <button id="genBtn">Generate demo link</button>
+    <button id="previewBtn" type="button" style="background:var(--white);color:var(--ocean);border:1px solid var(--ocean);margin-left:10px">Preview dashboard (admin, no client)</button>
     <div id="linkOut"></div>
+    <p class="hint" style="margin-top:10px">"Preview dashboard" opens the live dashboard as if it were a client's — using whatever is filled in above (or blank defaults) — with a trial that never expires. It won't show up in any client's list or send anyone a link.</p>
   </div>
 </div>
 
@@ -183,6 +185,37 @@
     out.innerHTML = '<strong>Send this link to ' + (payload.contact || 'the client') +
       ':</strong><br><br><input readonly value="' + url.replace(/"/g, '&quot;') + '" style="width:100%" onclick="this.select()">' +
       '<br><br><span class="hint">Their 7-day clock starts the moment they first open this link.</span>';
+  });
+
+  document.getElementById('previewBtn').addEventListener('click', function () {
+    function agentCfg(id) {
+      return {
+        greeting: document.getElementById(id + '_greeting').value,
+        personality: document.getElementById(id + '_personality').value,
+        prompt: document.getElementById(id + '_prompt').value,
+        script: document.getElementById(id + '_script').value
+      };
+    }
+
+    var payload = {
+      contact: document.getElementById('contact').value || 'WebSwan Admin',
+      business: document.getElementById('business').value || 'Admin Preview (not a real client)',
+      email: document.getElementById('email').value,
+      phone: document.getElementById('phone').value,
+      industry: document.getElementById('industry').value,
+      trialDays: 36500,
+      jennifer_number: document.getElementById('jenniferNumber').value || '+1 (978) 381-8982',
+      agents: {
+        jennifer: agentCfg('jennifer'),
+        eva: agentCfg('eva'),
+        jonathan: agentCfg('jonathan'),
+        rosie: agentCfg('rosie')
+      }
+    };
+
+    var encoded = b64urlEncode(JSON.stringify(payload));
+    var url = window.location.pathname.replace(/admin\.html$/, '') + 'dashboard.html#setup=' + encoded;
+    window.open(url, '_blank');
   });
 })();
 </script>
