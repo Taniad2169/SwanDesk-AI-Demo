@@ -1,6 +1,14 @@
 import type { Config, Context } from "@netlify/functions";
 import Anthropic from "@anthropic-ai/sdk";
 
+// Cheap-mode for the demo: if DEEPSEEK_API_KEY is set, trial chats use DeepSeek
+// instead of burning Anthropic usage. Set ANTHROPIC_API_KEY (as before) to use
+// Claude instead, or set both and pass {"provider":"anthropic"} in the request
+// body to force Claude for one call. DeepSeek has no hosted web-search tool, so
+// Eva/Jonathan answer from their own training knowledge on that path -- the
+// system prompt below is adjusted to say so rather than claim to search.
+const DEEPSEEK_KEY = process.env.DEEPSEEK_API_KEY || "";
+
 // Base personas. The client's own saved greeting/personality/prompt/script
 // (set by WebSwan staff in admin.html) is appended on top of these.
 const BASE_PROMPTS: Record<string, string> = {
@@ -72,6 +80,8 @@ export default async (req: Request, _context: Context) => {
   const clientPrompt = typeof body?.clientPrompt === "string" ? body.clientPrompt.slice(0, 4000) : "";
   const allowResearch = agent === "eva" || agent === "jonathan";
   const rawMessages = Array.isArray(body?.messages) ? body.messages : [];
+  const forceProvider = body?.provider === "anthropic" || body?.provider === "deepseek" ? body.provider : "";
+  const useDeepseek = forceProvider ? forceProvider === "deepseek" : !!DEEPSEEK_KEY;
 
   if (!BASE_PROMPTS[agent]) {
     return Response.json({ error: "Unknown agent" }, { status: 400 });
@@ -85,13 +95,19 @@ export default async (req: Request, _context: Context) => {
     content: String(m?.content ?? "").slice(0, 8000),
   }));
 
-  const system = clientPrompt
-    ? `${BASE_PROMPTS[agent]}\n\nThis business's own setup notes (from WebSwan staff):\n${clientPrompt}`
+  const basePrompt = useDeepseek && allowResearch
+    ? BASE_PROMPTS[agent] +
+      "\n\nNote for this demo: you do NOT have a live web search tool right now -- " +
+      "answer from what you already know, say plainly you can't browse the live web " +
+      "in this demo, and ask the client to paste in anything current you'd need."
     : BASE_PROMPTS[agent];
 
-  const anthropic = new Anthropic();
+  const system = clientPrompt
+    ? `${basePrompt}\n\nThis business's own setup notes (from WebSwan staff):\n${clientPrompt}`
+    : basePrompt;
 
-  async function run(withSearch: boolean) {
+  async function runAnthropic(withSearch: boolean) {
+    const anthropic = new Anthropic();
     return anthropic.messages.create({
       model: "claude-sonnet-5-5",
       max_tokens: 1500,
@@ -103,18 +119,44 @@ export default async (req: Request, _context: Context) => {
     });
   }
 
+  async function runDeepseek() {
+    const r = await fetch("https://api.deepseek.com/chat/completions", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Authorization: "Bearer " + DEEPSEEK_KEY },
+      body: JSON.stringify({
+        model: "deepseek-chat",
+        max_tokens: 1500,
+        messages: [{ role: "system", content: system }, ...messages],
+      }),
+    });
+    const d = await r.json();
+    if (!r.ok) throw new Error(d?.error?.message || `DeepSeek ${r.status}`);
+    return { text: String(d?.choices?.[0]?.message?.content || "").trim() };
+  }
+
   try {
+    if (useDeepseek) {
+      if (!DEEPSEEK_KEY) return Response.json({ error: "DEEPSEEK_API_KEY isn't set in this site's Netlify environment variables yet." }, { status: 503 });
+      const d = await runDeepseek();
+      return Response.json({
+        reply: d.text || "I wasn't able to generate a response — please try again.",
+        citations: [],
+        provider: "deepseek",
+      });
+    }
+
     let result;
     try {
-      result = await run(allowResearch);
+      result = await runAnthropic(allowResearch);
     } catch {
       // If the search tool itself is unavailable/misconfigured, retry plain.
-      result = await run(false);
+      result = await runAnthropic(false);
     }
 
     return Response.json({
       reply: textFromContent(result.content) || "I wasn't able to generate a response — please try again.",
       citations: citationsFromContent(result.content),
+      provider: "anthropic",
     });
   } catch (err: any) {
     return Response.json(
