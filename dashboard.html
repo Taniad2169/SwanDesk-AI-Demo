@@ -77,6 +77,13 @@
 <script>
 (function () {
   var STORE_KEY = 'sd_client_v1';
+  // Declared up top, not just near where they're first used below: panelJennifer() and friends are called
+  // once, near the top of this IIFE's own execution, well before a `var` assignment placed further down in
+  // the file would have run yet (function declarations hoist their whole body, but a `var`'s VALUE is only
+  // set when execution actually reaches that line) -- so these two have to be assigned before anything else.
+  var AGENT_NAMES = { jennifer: 'Jennifer', eva: 'Eva', jonathan: 'Jonathan', rosie: 'Rosie' };
+  var ALL_AGENT_IDS = ['jennifer', 'eva', 'jonathan', 'rosie'];
+  var AGENT_AVATARS = { eva: 'eva.gif', rosie: 'rosie.gif', jennifer: 'jennifer.gif', jonathan: 'jonathan.gif' };
 
   function b64urlDecode(str) {
     str = str.replace(/-/g, '+').replace(/_/g, '/');
@@ -189,11 +196,124 @@
     return '<div class="agent-head">' + img + '<h2>' + title + '</h2></div>';
   }
 
+  // Shared files: one list on the client record itself (not per-agent), so whatever gets uploaded on any
+  // one agent's tab is visible to all four -- "they should be able to share files among themselves."
+  function getSharedFiles() { return client.sharedFiles || []; }
+  function setSharedFiles(list) { client.sharedFiles = list; saveClient(client); }
+  function renderFilesLabel(id) {
+    var span = document.getElementById('files-' + id);
+    if (!span) return;
+    var files = getSharedFiles();
+    span.textContent = files.length
+      ? ('Shared with every agent: ' + files.map(function (f) { return f.name; }).join(', '))
+      : 'No files shared yet -- whatever you upload here is visible to all four agents.';
+  }
+  function renderAllFilesLabels() { ALL_AGENT_IDS.forEach(renderFilesLabel); }
+
+  function handleFileUpload(id, input) {
+    var f = input.files && input.files[0];
+    if (!f) return;
+    var TEXTY = /\.(txt|md|csv|json|log)$/i;
+    var finish = function (text) {
+      var files = getSharedFiles();
+      files.push({ name: f.name, text: text ? text.slice(0, 20000) : null, addedAt: new Date().toISOString() });
+      setSharedFiles(files.slice(-10));
+      renderAllFilesLabels();
+      var h = getHistory(id);
+      h.push({ role: 'sys', content: '📄 Got "' + f.name + '" — it\'s now shared with every agent on your SwanDesk, not just this chat.' +
+        (text ? '' : ' (This file type can\'t be read as text in this demo tool, so agents will only see its name, not its contents.)') });
+      setHistory(id, h);
+      renderLog(id);
+      input.value = '';
+    };
+    if (TEXTY.test(f.name) && f.size < 2000000) {
+      var reader = new FileReader();
+      reader.onload = function () { finish(String(reader.result || '')); };
+      reader.onerror = function () { finish(null); };
+      reader.readAsText(f);
+    } else {
+      finish(null);
+    }
+  }
+
+  function speak(text) {
+    if (!text || !('speechSynthesis' in window)) return;
+    try { speechSynthesis.cancel(); var u = new SpeechSynthesisUtterance(text); u.rate = 1; speechSynthesis.speak(u); } catch (e) {}
+  }
+
+  // "If something was asked of Eva from Jonathan, he should be able to ask Eva to deliver" -- a real round
+  // trip, not a cosmetic note: the looped-in agent gets the ORIGINAL agent's last question (plus every
+  // shared file) through the same /api/ask-agent endpoint, and the answer lands right in this same thread,
+  // clearly attributed, so it reads as one conversation instead of four separate silos.
+  function loopIn(fromId, toId) {
+    var fromHist = getHistory(fromId);
+    var lastUser = [].concat(fromHist).reverse().find(function (m) { return m.role === 'user'; });
+    if (!lastUser) {
+      var h0 = getHistory(fromId);
+      h0.push({ role: 'sys', content: 'Ask ' + AGENT_NAMES[fromId] + ' something first, then loop in ' + AGENT_NAMES[toId] + ' on it.' });
+      setHistory(fromId, h0); renderLog(fromId);
+      return;
+    }
+    var h = getHistory(fromId);
+    h.push({ role: 'sys', content: '🔁 Looping in ' + AGENT_NAMES[toId] + '...' });
+    setHistory(fromId, h); renderLog(fromId);
+
+    var question = AGENT_NAMES[fromId] + ' is looping you in on something the client just asked: "' + lastUser.content +
+      '". Please help so ' + AGENT_NAMES[fromId] + ' can relay your answer back to the client.';
+
+    fetch('/api/ask-agent', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ agent: toId, clientPrompt: buildClientPrompt(toId), messages: [{ role: 'user', content: question }] })
+    })
+      .then(function (r) { return r.json(); })
+      .then(function (data) {
+        var hh = getHistory(fromId);
+        var answer = data.error ? ('Sorry, ' + AGENT_NAMES[toId] + ' had trouble answering: ' + data.error) : data.reply;
+        hh.push({ role: 'assistant', content: answer, from: toId, citations: data.citations || [] });
+        setHistory(fromId, hh);
+        renderLog(fromId);
+        speak(answer);
+      })
+      .catch(function () {
+        var hh = getHistory(fromId);
+        hh.push({ role: 'sys', content: AGENT_NAMES[toId] + ' couldn\'t be reached right now.' });
+        setHistory(fromId, hh);
+        renderLog(fromId);
+      });
+  }
+
+  function fileRow(id) {
+    return '<div style="margin:8px 0;display:flex;align-items:center;gap:10px;flex-wrap:wrap">' +
+      '<label class="btn small alt" style="cursor:pointer">📄 Upload a file<input type="file" id="file-' + id + '" style="display:none"></label>' +
+      '<span class="sub" id="files-' + id + '" style="margin:0;font-size:.82rem"></span></div>';
+  }
+  function loopRow(id) {
+    var others = ALL_AGENT_IDS.filter(function (a) { return a !== id; });
+    return '<p class="sub" style="margin-top:10px">Need another teammate on this? ' +
+      others.map(function (a) { return '<button class="btn small alt" data-loop="' + a + '" style="margin:3px 4px 0 0">🔁 Loop in ' + AGENT_NAMES[a] + '</button>'; }).join('') +
+      '</p>';
+  }
+
+  function chatInner(id, sub, withDownload, withApprove) {
+    var extra = '';
+    if (withDownload) extra += '<button class="btn small alt" id="dl-' + id + '" type="button">Download last reply as report</button> ';
+    return '<p class="sub">' + sub + '</p>' +
+      '<div class="chat-log" id="log-' + id + '"></div>' +
+      fileRow(id) +
+      '<div class="composer"><textarea id="input-' + id + '" placeholder="Type a message..."></textarea>' +
+      '<button id="send-' + id + '" type="button">Send</button>' +
+      '<button class="btn small alt" id="mic-' + id + '" type="button" title="Speak instead of typing" hidden>🎤 Speak</button></div>' +
+      '<div style="margin-top:10px">' + extra + '</div>' +
+      loopRow(id) +
+      (withApprove ? '<div class="approved-list"><h3 style="color:var(--ocean);font-size:1rem">Approved content</h3><div id="approved-' + id + '"></div></div>' : '');
+  }
+
   function panelJennifer() {
     var number = client.jennifer_number || '+1 (978) 381-8982';
     return '<div class="panel" id="panel-jennifer">' +
       agentHead('jennifer.gif', 'Jennifer — your AI receptionist') +
-      '<p class="sub">Call the number below to test Jennifer live. She answers as your receptionist, qualifies the caller and books appointments.</p>' +
+      '<p class="sub">Call the number below to test Jennifer live on the phone, or type/talk with her right here, same as the others.</p>' +
       '<div class="call-number">' + number + '</div>' +
       '<p class="sub" style="margin-top:14px">This number is live for your demo window only.</p>' +
       '<div class="note">Automatic call recordings and playback here turn on once your phone line is fully connected at setup. ' +
@@ -202,11 +322,13 @@
       '<textarea class="wide" id="jenniferNotes" placeholder="e.g. Called at 2:15pm, asked about booking a cleaning, Jennifer handled it well...">' +
       (client.jennifer_notes || '') + '</textarea></div>' +
       '<button class="btn small" id="saveJenniferNotes">Save notes</button>' +
+      '<h3 style="margin-top:22px;color:var(--ocean);font-size:1rem">Chat or talk with Jennifer</h3>' +
+      chatInner('jennifer', 'Type or press the mic and talk to Jennifer here, same as a real call — it\'ll show up right below.', false, false) +
       '</div>';
   }
 
   function panelEva() { return chatPanel('eva', 'Eva — your AI executive assistant',
-    'Ask Eva to research something, draft a message, or organize a task. She can’t yet read your real inbox/calendar in this demo — paste in anything you want her to work from.',
+    'Ask Eva to research something, draft a message, or organize a task. She can’t yet read your real inbox/calendar in this demo — paste in anything you want her to work from, or upload a file below.',
     false, false, 'eva.gif'); }
 
   function panelJonathan() { return chatPanel('jonathan', 'Jonathan — legal &amp; compliance research',
@@ -218,15 +340,8 @@
     false, true, 'rosie.gif'); }
 
   function chatPanel(id, title, sub, withDownload, withApprove, avatar) {
-    var extra = '';
-    if (withDownload) extra += '<button class="btn small alt" id="dl-' + id + '" type="button">Download last reply as report</button> ';
     return '<div class="panel" id="panel-' + id + '">' +
-      agentHead(avatar, title) + '<p class="sub">' + sub + '</p>' +
-      '<div class="chat-log" id="log-' + id + '"></div>' +
-      '<div class="composer"><textarea id="input-' + id + '" placeholder="Type a message..."></textarea>' +
-      '<button id="send-' + id + '" type="button">Send</button></div>' +
-      '<div style="margin-top:10px">' + extra + '</div>' +
-      (withApprove ? '<div class="approved-list"><h3 style="color:var(--ocean);font-size:1rem">Approved content</h3><div id="approved-' + id + '"></div></div>' : '') +
+      agentHead(avatar, title) + chatInner(id, sub, withDownload, withApprove) +
       '</div>';
   }
 
@@ -241,8 +356,9 @@
     });
   }
 
-  // ---------- Chat agents: Eva, Jonathan, Rosie ----------
-  ['eva', 'jonathan', 'rosie'].forEach(setupChatAgent);
+  // ---------- Chat agents: all four, Jennifer included ----------
+  ALL_AGENT_IDS.forEach(setupChatAgent);
+  renderAllFilesLabels();
 
   function chatHistoryKey(id) { return 'sd_chat_' + id + '_v1'; }
   function approvedKey(id) { return 'sd_approved_' + id + '_v1'; }
@@ -257,8 +373,6 @@
   }
   function setApproved(id, list) { localStorage.setItem(approvedKey(id), JSON.stringify(list)); }
 
-  var AGENT_AVATARS = { eva: 'eva.gif', rosie: 'rosie.gif', jennifer: 'jennifer.gif', jonathan: 'jonathan.gif' };
-
   function renderLog(id) {
     var log = document.getElementById('log-' + id);
     var history = getHistory(id);
@@ -270,11 +384,15 @@
     }
     log.innerHTML = history.map(function (m, idx) {
       if (m.role === 'user') return '<div class="msg-row user"><div class="msg user">' + escapeHtml(m.content) + '</div></div>';
+      if (m.role === 'sys') return '<div class="msg-row"><div class="msg sys">' + escapeHtml(m.content) + '</div></div>';
       var cites = (m.citations && m.citations.length)
         ? '<span class="cites">Sources: ' + m.citations.map(function (u) { return '<a href="' + u + '" target="_blank" rel="noopener">' + escapeHtml(u.replace(/^https?:\/\//, '').split('/')[0]) + '</a>'; }).join(', ') + '</span>'
         : '';
-      var approveBtn = (id === 'rosie') ? ' <button class="btn small" data-approve="' + idx + '" style="margin-top:8px">Approve this content</button>' : '';
-      return '<div class="msg-row bot">' + avatarImg + '<div class="msg bot">' + escapeHtml(m.content) + cites + approveBtn + '</div></div>';
+      var approveBtn = (id === 'rosie' && !m.from) ? ' <button class="btn small" data-approve="' + idx + '" style="margin-top:8px">Approve this content</button>' : '';
+      // A looped-in reply shows the OTHER agent's own avatar and name, so it's clear who actually answered.
+      var rowAvatar = m.from ? (AGENT_AVATARS[m.from] ? '<img class="msg-avatar" src="' + AGENT_AVATARS[m.from] + '" alt="">' : '') : avatarImg;
+      var label = m.from ? ('<b>' + escapeHtml(AGENT_NAMES[m.from] || m.from) + ':</b> ') : '';
+      return '<div class="msg-row bot">' + rowAvatar + '<div class="msg bot">' + label + escapeHtml(m.content) + cites + approveBtn + '</div></div>';
     }).join('');
     log.scrollTop = log.scrollHeight;
 
@@ -317,8 +435,8 @@
     var sendBtn = document.getElementById('send-' + id);
     var input = document.getElementById('input-' + id);
 
-    function send() {
-      var text = input.value.trim();
+    function send(spokenText) {
+      var text = (spokenText !== undefined ? spokenText : input.value).trim();
       if (!text) return;
       var history = getHistory(id);
       history.push({ role: 'user', content: text });
@@ -338,13 +456,17 @@
         .then(function (r) { return r.json(); })
         .then(function (data) {
           var h = getHistory(id);
+          var answer;
           if (data.error) {
-            h.push({ role: 'assistant', content: 'Sorry — something went wrong reaching ' + id.charAt(0).toUpperCase() + id.slice(1) + ': ' + data.error });
+            answer = 'Sorry — something went wrong reaching ' + id.charAt(0).toUpperCase() + id.slice(1) + ': ' + data.error;
+            h.push({ role: 'assistant', content: answer });
           } else {
-            h.push({ role: 'assistant', content: data.reply, citations: data.citations || [] });
+            answer = data.reply;
+            h.push({ role: 'assistant', content: answer, citations: data.citations || [] });
           }
           setHistory(id, h);
           renderLog(id);
+          speak(answer);
         })
         .catch(function (err) {
           var h = getHistory(id);
@@ -358,10 +480,40 @@
         });
     }
 
-    sendBtn.addEventListener('click', send);
+    sendBtn.addEventListener('click', function () { send(); });
     input.addEventListener('keydown', function (e) {
       if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send(); }
     });
+
+    // Voice conversation (Rosie, Dec 1: "a little mic... to open up an agent and have a voice conversation
+    // that will register in their inbox chatbox"): the browser's own free built-in SpeechRecognition turns
+    // speech into the same "send" path as typing, so a spoken turn becomes a normal chat message+reply pair
+    // in this very chatbox -- no separate voice-only view to keep in sync. speak() above reads every reply
+    // aloud afterward, typed or spoken, so it holds up as an actual back-and-forth conversation.
+    var micBtn = document.getElementById('mic-' + id);
+    var SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+    if (micBtn && SR) {
+      micBtn.hidden = false;
+      var rec = new SR(); rec.lang = 'en-US'; rec.interimResults = false; rec.maxAlternatives = 1;
+      micBtn.addEventListener('click', function () {
+        try { rec.start(); micBtn.textContent = '🎤 Listening...'; } catch (e) {}
+      });
+      rec.onresult = function (e) { micBtn.textContent = '🎤 Speak'; send(e.results[0][0].transcript); };
+      rec.onerror = function () { micBtn.textContent = '🎤 Speak'; };
+      rec.onend = function () { micBtn.textContent = '🎤 Speak'; };
+    }
+
+    // File upload (shared with every agent -- see getSharedFiles/setSharedFiles above).
+    var fileInput = document.getElementById('file-' + id);
+    if (fileInput) fileInput.addEventListener('change', function () { handleFileUpload(id, fileInput); });
+
+    // Loop in another teammate on whatever was last asked here.
+    var panelEl = document.getElementById('panel-' + id);
+    if (panelEl) {
+      panelEl.querySelectorAll('[data-loop]').forEach(function (btn) {
+        btn.addEventListener('click', function () { loopIn(id, btn.dataset.loop); });
+      });
+    }
 
     if (id === 'jonathan') {
       var dl = document.getElementById('dl-jonathan');
@@ -390,6 +542,11 @@
     if (cfg.personality) parts.push('Personality: ' + cfg.personality);
     if (cfg.prompt) parts.push('Instructions: ' + cfg.prompt);
     if (cfg.script) parts.push('Reference script: ' + cfg.script);
+    var files = getSharedFiles();
+    if (files.length) {
+      parts.push('Files the client has shared (visible to every teammate on this SwanDesk, not just you):\n' +
+        files.map(function (f) { return '--- ' + f.name + ' ---\n' + (f.text ? f.text : '(file content not readable in this demo tool -- you only know its name)'); }).join('\n\n'));
+    }
     return parts.join('\n');
   }
 })();
