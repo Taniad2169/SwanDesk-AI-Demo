@@ -130,7 +130,7 @@
 <section class="soft" id="request">
   <div class="container">
     <h2>Request your free 7-day demo</h2>
-    <form action="https://formspree.io/f/meaowdvq" method="POST">
+    <form action="https://formspree.io/f/meaowdvq" method="POST" id="demoForm">
       <input type="hidden" name="_subject" value="New SwanDesk AI 7-day demo request">
       <input type="text" name="_gotcha" style="display:none" tabindex="-1" autocomplete="off">
       <label>Full name<input name="name" required></label>
@@ -187,6 +187,30 @@
   document.getElementById('closeSetup').addEventListener('click', function () { d.close(); });
   document.getElementById('toForm').addEventListener('click', function () { d.close(); });
   d.addEventListener('click', function (e) { if (e.target === d) d.close(); });
+
+  // Alongside the real Formspree submit (which still runs as a normal form POST and still emails
+  // WebSwan), quietly also drop this signup as a lead in swandesk-ai, so it shows up ready to triage
+  // in the back office's "Check for new leads" instead of Tania retyping every Formspree email by hand.
+  // sendBeacon so it survives the page navigating away to Formspree right after; text/plain keeps it a
+  // CORS-simple request (no preflight) even though the body is JSON -- the server parses it as JSON either way.
+  var df = document.getElementById('demoForm');
+  if (df) {
+    df.addEventListener('submit', function () {
+      try {
+        var payload = {
+          action: 'intake',
+          name: df.name.value,
+          business: df.business.value,
+          email: df.email.value,
+          phone: df.phone.value,
+          business_type: df.business_type.value,
+          interest: df.interest.value
+        };
+        var blob = new Blob([JSON.stringify(payload)], { type: 'text/plain;charset=UTF-8' });
+        navigator.sendBeacon('https://swandesk-ai.netlify.app/.netlify/functions/sd-jennifer-admin', blob);
+      } catch (e) { /* best-effort only; never block or break the real submission */ }
+    });
+  }
 </script>
 </body>
 </html>
