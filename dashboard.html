@@ -69,6 +69,7 @@
     <img src="WSlogo.png" alt="The WebSwan logo">
     <div class="hd-biz" id="hdBiz">Your SwanDesk AI Demo<small id="hdSub">7-day trial</small></div>
     <span class="pill" id="daysPill">—</span>
+    <button class="exit" id="purchaseBtn" style="background:var(--mint);color:var(--ocean);border-color:var(--mint);cursor:pointer;font-weight:700;">💳 I want to purchase</button>
     <a class="exit" href="index.html">Exit</a>
   </div>
 </header>
@@ -178,6 +179,8 @@
   var app = document.getElementById('app');
 
   if (!client) {
+    var pb0 = document.getElementById('purchaseBtn');
+    if (pb0) pb0.style.display = 'none';
     app.innerHTML =
       '<div class="locked-screen">' +
       '<h2 style="color:var(--ocean)">No active demo found</h2>' +
@@ -207,12 +210,42 @@
     if (daysLeft <= 2) pill.classList.add('urgent');
   }
 
+  // "I want to purchase" -- works whether the trial is still running or just ended. If this demo
+  // was opened through the short, email-gated link (?id=...), the server already has the business
+  // profile on file for that id, so WebSwan can carry everything here over to the real workspace
+  // without the client retyping anything. The older personalized-link format (#setup=...) has no id
+  // on file server-side, so it falls back to a direct note to WebSwan instead.
+  var purchaseBtn = document.getElementById('purchaseBtn');
+  if (purchaseBtn) {
+    purchaseBtn.addEventListener('click', function () {
+      if (!client._linkId) {
+        window.location.href = 'index.html#request';
+        return;
+      }
+      purchaseBtn.disabled = true;
+      purchaseBtn.textContent = 'Sending...';
+      fetch('https://swandesk-ai.netlify.app/.netlify/functions/sd-demo-link', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'requestPurchase', id: client._linkId })
+      }).then(function (r) { return r.json().catch(function () { return {}; }); })
+        .then(function (d) {
+          purchaseBtn.textContent = (d && d.ok) ? '✓ Request sent!' : 'Could not send -- try again';
+          if (!(d && d.ok)) purchaseBtn.disabled = false;
+        }).catch(function () {
+          purchaseBtn.textContent = 'Could not send -- try again';
+          purchaseBtn.disabled = false;
+        });
+    });
+  }
+
   if (msLeft <= 0) {
     app.innerHTML =
       '<div class="locked-screen">' +
       '<h2 style="color:var(--ocean)">Your 7-day trial has ended</h2>' +
       '<p style="color:var(--muted)">Thanks for testing Jennifer, Eva, Jonathan and Rosie! Your demo data stays on this device ' +
-      'for a short time, but workspace access is closed. Reach out to WebSwan to go live and keep your setup.</p>' +
+      'for a short time, but workspace access is closed. Want to go live and keep everything you set up here? ' +
+      'Press "I want to purchase" above, or reach out to WebSwan directly.</p>' +
       '<a class="btn" href="index.html#request">Talk to WebSwan</a>' +
       '</div>';
     return;
