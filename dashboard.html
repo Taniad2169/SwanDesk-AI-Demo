@@ -57,7 +57,10 @@
   .agent-head { display:flex; align-items:center; gap:14px; margin-bottom:4px; }
   .agent-avatar { width:64px; height:64px; border-radius:50%; object-fit:cover; border:3px solid var(--mint); flex-shrink:0; }
   .agent-head h2 { margin:0; }
-</style>
+  .sd-disclaimer { max-width:760px; margin:18px auto 30px; padding:0 20px; text-align:center; font-size:.78rem; color:var(--muted); line-height:1.5; }
+  .special-instr { margin-top:14px; border-top:1px solid #e3e9ee; padding-top:10px; }
+  .special-instr summary { cursor:pointer; color:var(--ocean); font-weight:700; font-size:.9rem; }
+  </style>
 </head>
 <body>
 
@@ -73,6 +76,8 @@
 <main id="app">
   <!-- Filled by JS: either the locked/no-demo screen or the working dashboard -->
 </main>
+
+<footer class="sd-disclaimer">AI agents can make mistakes -- always double-check anything important before you rely on it. Jonathan is an AI assistant, not a licensed attorney: have a licensed attorney review legal matters, and he will tell you to consult one whenever it matters.</footer>
 
 <script>
 (function () {
@@ -341,6 +346,14 @@
       '<label class="btn small alt" style="cursor:pointer">📄 Upload a file<input type="file" id="file-' + id + '" style="display:none"></label>' +
       '<span class="sub" id="files-' + id + '" style="margin:0;font-size:.82rem"></span></div>';
   }
+  function specialBlock(id) {
+    return '<details class="special-instr"><summary>Add your own special instructions for this agent</summary>' +
+      '<p class="sub" style="margin:8px 0 6px">These are yours only. WebSwan never sees or touches them, and updating your main setup will not erase them. They add to the setup already in place -- they can not turn off safety rules, and they can not stop Jonathan from telling you to see a licensed attorney when that matters.</p>' +
+      '<textarea class="wide" id="special-' + id + '" placeholder="e.g. Always mention we are closed on federal holidays">' + escapeHtml(getSpecial(id)) + '</textarea>' +
+      '<button class="btn small" id="saveSpecial-' + id + '" type="button">Save my instructions</button>' +
+      '<span class="sub" id="specialSaved-' + id + '" style="margin-left:8px"></span></details>';
+  }
+
   function loopRow(id) {
     var others = ALL_AGENT_IDS.filter(function (a) { return a !== id; });
     return '<p class="sub" style="margin-top:10px">Need another teammate on this? ' +
@@ -359,6 +372,7 @@
       '<button class="btn small alt" id="mic-' + id + '" type="button" title="Speak instead of typing" hidden>🎤 Speak</button></div>' +
       '<div style="margin-top:10px">' + extra + '</div>' +
       loopRow(id) +
+      specialBlock(id) +
       (withApprove ? '<div class="approved-list"><h3 style="color:var(--ocean);font-size:1rem">Approved content</h3><div id="approved-' + id + '"></div></div>' : '');
   }
 
@@ -415,6 +429,12 @@
 
   function chatHistoryKey(id) { return 'sd_chat_' + id + '_v1'; }
   function approvedKey(id) { return 'sd_approved_' + id + '_v1'; }
+  function specialKey(id) { return 'sd_special_' + id + '_v1'; }
+
+  function getSpecial(id) {
+    try { return localStorage.getItem(specialKey(id)) || ''; } catch (e) { return ''; }
+  }
+  function setSpecial(id, text) { localStorage.setItem(specialKey(id), text); }
 
   function getHistory(id) {
     try { return JSON.parse(localStorage.getItem(chatHistoryKey(id)) || '[]'); } catch (e) { return []; }
@@ -484,6 +504,16 @@
   function setupChatAgent(id) {
     renderLog(id);
     if (id === 'rosie') renderApproved(id);
+
+    var saveSpecialBtn = document.getElementById('saveSpecial-' + id);
+    if (saveSpecialBtn) {
+      saveSpecialBtn.addEventListener('click', function () {
+        var ta = document.getElementById('special-' + id);
+        setSpecial(id, ta.value);
+        var msg = document.getElementById('specialSaved-' + id);
+        if (msg) { msg.textContent = 'Saved \u2713'; setTimeout(function () { msg.textContent = ''; }, 1800); }
+      });
+    }
 
     var sendBtn = document.getElementById('send-' + id);
     var input = document.getElementById('input-' + id);
@@ -595,6 +625,8 @@
     if (cfg.personality) parts.push('Personality: ' + cfg.personality);
     if (cfg.prompt) parts.push('Instructions: ' + cfg.prompt);
     if (cfg.script) parts.push('Reference script: ' + cfg.script);
+    var special = getSpecial(agentId);
+    if (special) parts.push('Extra instructions the client typed in themselves (apply these in addition to everything above; they do not override the setup above, they do not turn off safety rules, and they do not stop the attorney-referral rule for Jonathan): ' + special);
     var files = getSharedFiles();
     if (files.length) {
       parts.push('Files the client has shared (visible to every teammate on this SwanDesk, not just you):\n' +
