@@ -385,6 +385,12 @@
       '<p class="sub" style="margin-top:14px">This number is live for your demo window only.</p>' +
       '<div class="note">Automatic call recordings and playback here turn on once your phone line is fully connected at setup. ' +
       'For now, call Jennifer and WebSwan will share the recording with you directly — or jot notes below after each test call.</div>' +
+      '<details class="special-instr" style="margin-top:14px"><summary>How to forward your calls to Jennifer</summary>' +
+      '<p class="sub" style="margin:8px 0 6px">Forwarding your real office number to Jennifer happens on the phone carrier side, not inside SwanDesk -- here is how, for the two most common setups.</p>' +
+      '<p class="sub" style="margin:4px 0"><b>Landline or office phone system (PBX/VoIP):</b> log into the phone providers admin portal, or call them directly, and set up call forwarding (sometimes called find me / follow me) to ' + number + '. You can forward every call, or only missed or busy calls, whichever you prefer.</p>' +
+      '<p class="sub" style="margin:4px 0"><b>Cell phone:</b> most US carriers use a dial code from the phone itself. On AT&T, T-Mobile and Metro by T-Mobile: dial *72, then the 10-digit number above, then the call button, to turn forwarding on; dial *73 to turn it off. On Verizon: dial *71, then the number, to forward missed or busy calls only; dial *73 to turn it off. Codes vary by plan, so the carriers app or a quick call to them will confirm the exact one for your account.</p>' +
+      '<p class="sub" style="margin:4px 0">Forwarding is fully reversible any time, and nothing changes until it is turned on.</p>' +
+      '</details>' +
       '<div class="field"><label>Your call notes (saved on this device only)</label>' +
       '<textarea class="wide" id="jenniferNotes" placeholder="e.g. Called at 2:15pm, asked about booking a cleaning, Jennifer handled it well...">' +
       (client.jennifer_notes || '') + '</textarea></div>' +
