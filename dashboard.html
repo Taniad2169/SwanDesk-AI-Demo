@@ -116,6 +116,59 @@
     }
   }
 
+  function renderEmailGate(linkId) {
+    document.getElementById("app").innerHTML =
+      '<div class="locked-screen">' +
+      '<h2 style="color:var(--ocean)">Verify your email</h2>' +
+      '<p style="color:var(--muted)">Enter the email WebSwan has on file for your SwanDesk AI demo to continue.</p>' +
+      '<input id="gateEmail" type="email" placeholder="you@yourbusiness.com" style="padding:10px;border-radius:8px;border:1px solid #ccc;width:280px;max-width:90%;margin:10px 0"><br>' +
+      '<button class="btn" id="gateGo">Continue</button>' +
+      '<p id="gateErr" style="color:#b42318;min-height:20px"></p>' +
+      '</div>';
+    document.getElementById("gateGo").onclick = function () { verifyEmail(linkId); };
+    document.getElementById("gateEmail").onkeydown = function (e) { if (e.key === "Enter") verifyEmail(linkId); };
+  }
+
+  function verifyEmail(linkId) {
+    var emailEl = document.getElementById("gateEmail");
+    var errEl = document.getElementById("gateErr");
+    var email = (emailEl.value || "").trim();
+    if (!email) { errEl.textContent = "Please enter your email."; return; }
+    errEl.textContent = "Checking...";
+    fetch("https://swandesk-ai.netlify.app/.netlify/functions/sd-demo-link", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ action: "lookup", id: linkId, email: email })
+    }).then(function (r) {
+      return r.json().catch(function () { return {}; }).then(function (d) { return { ok: r.ok, d: d }; });
+    }).then(function (res) {
+      if (!res.ok || !res.d || !res.d.ok) {
+        errEl.textContent = (res.d && res.d.error) || "Could not verify that email.";
+        return;
+      }
+      var payload = res.d.payload || {};
+      payload._linkId = linkId;
+      var existingRec = loadClient();
+      payload.activatedAt = (existingRec && existingRec._linkId === linkId && existingRec.activatedAt) || new Date().toISOString();
+      saveClient(payload);
+      history.replaceState(null, "", window.location.pathname);
+      location.reload();
+    }).catch(function () {
+      errEl.textContent = "Network error, please try again.";
+    });
+  }
+
+  // --- Activation via short, email-gated link: ?id=<token> ---
+  var qs = new URLSearchParams(window.location.search);
+  var linkId = qs.get("id");
+  if (linkId) {
+    var existingForLink = loadClient();
+    if (!(existingForLink && existingForLink._linkId === linkId)) {
+      renderEmailGate(linkId);
+      return;
+    }
+  }
+
   var client = loadClient();
   var app = document.getElementById('app');
 
