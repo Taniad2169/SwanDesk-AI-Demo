@@ -675,5 +675,23 @@
   }
 })();
 </script>
+<script>
+(function () {
+  try {
+    var id = new URLSearchParams(location.search).get("id");
+    if (!id) return;
+    fetch("https://webswan-billing.netlify.app/.netlify/functions/swandesk-demo-ping", {
+      method: "POST", headers: { "Content-Type": "text/plain" }, body: JSON.stringify({ id: id })
+    }).then(function (r) { return r.json(); }).then(function (d) {
+      if (d && d.expired) {
+        var m = document.createElement("div");
+        m.style.cssText = "position:fixed;inset:0;background:#0b1f3a;color:#fff;display:flex;align-items:center;justify-content:center;text-align:center;padding:24px;z-index:99999;font:18px/1.5 system-ui";
+        m.innerHTML = "<div><h2>Your 7-day free trial has ended</h2><p>Reply to your email or call Tania at (415) 877-0687 to keep your agents working.</p></div>";
+        document.body.appendChild(m);
+      }
+    }).catch(function () {});
+  } catch (e) {}
+})();
+</script>
 </body>
 </html>
