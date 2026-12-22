@@ -702,6 +702,9 @@
 #sdCalls button{padding:9px 14px;border:0;border-radius:8px;background:#098de6;color:#fff;font:inherit;font-weight:600;cursor:pointer}
 #sdCalls button.sdc-alt{background:#fff;color:#098de6;border:1px solid #098de6}
 #sdCalls button[disabled]{opacity:.6;cursor:wait}
+#sdCalls button.sdc-clr{background:none;color:#5f7891;border:0;padding:6px 2px;margin-left:0;font-weight:500;font-size:.84rem;text-decoration:underline}
+#sdCalls button.sdc-alt + div + button.sdc-clr{margin-left:12px}
+#sdCalls button.sdc-clr.sdc-sure{color:#b3261e;font-weight:700}
 #sdCalls .sdc-card{background:#fff;border:1px solid #dce8f1;border-radius:10px;padding:10px 12px;margin:8px 0}
 #sdCalls .sdc-card.sdc-new{border-color:#098de6;box-shadow:0 0 0 2px rgba(9,141,230,.15)}
 #sdCalls .sdc-head{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;font-weight:700}
@@ -769,7 +772,7 @@
     function render() {
       box.textContent = '';
       box.appendChild(el('h3', '', '📞 Your calls'));
-      box.appendChild(el('p', 'sdc-sub', 'Calls Jennifer answered on your demo number in the last 14 days. This list checks for new calls every minute while this page is open.'));
+      box.appendChild(el('p', 'sdc-sub', 'Calls Jennifer answered on your demo number in the last 14 days. Calls you have finished with can be cleared from this list; any call you leave here drops off on its own after 14 days. This list checks for new calls every minute while this page is open.'));
       var row = el('div', 'sdc-row'), rf = el('button', 'sdc-alt', 'Check for new calls');
       rf.addEventListener('click', function () { load(false); }); row.appendChild(rf); box.appendChild(row);
       if (lastErr) box.appendChild(el('div', 'sdc-err', lastErr));
@@ -787,8 +790,32 @@
           pb.addEventListener('click', function () { play(c.id, pb, slot); });
           card.appendChild(pb); card.appendChild(slot);
         }
+        if (c.done) {
+          var cb = el('button', 'sdc-clr', 'Clear from my list'), ct = 0;
+          cb.addEventListener('click', function () {
+            if (!cb.classList.contains('sdc-sure')) {
+              cb.classList.add('sdc-sure'); cb.textContent = 'Tap again to clear this call';
+              ct = setTimeout(function () { cb.classList.remove('sdc-sure'); cb.textContent = 'Clear from my list'; }, 5000);
+              return;
+            }
+            clearTimeout(ct); clearCall(c.id, cb);
+          });
+          card.appendChild(cb);
+        }
         box.appendChild(card);
       });
+    }
+
+    function clearCall(callId, btn) {
+      btn.disabled = true; btn.textContent = 'Clearing...';
+      fetch(URL_CALLS, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'calls_hide', id: id, email: email, callId: callId }) })
+        .then(function (r) { return r.json().catch(function () { return {}; }).then(function (d) { return { ok: r.ok && d && d.ok, d: d }; }); })
+        .then(function (res) {
+          if (!res.ok) throw new Error((res.d && res.d.error) || 'That call could not be cleared right now.');
+          calls = calls.filter(function (x) { return x.id !== callId; });
+          lastErr = ''; render();
+        })
+        .catch(function (e) { btn.disabled = false; btn.classList.remove('sdc-sure'); btn.textContent = 'Clear from my list'; lastErr = e.message || 'That call could not be cleared right now.'; render(); });
     }
 
     function play(callId, btn, slot) {
