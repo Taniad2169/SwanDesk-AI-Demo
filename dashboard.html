@@ -826,5 +826,134 @@
   } catch (e) { /* never break the demo page */ }
 })();
 </script>
+<style>
+#sdNotes{margin:14px 0;padding:14px;border:1px solid #dce8f1;border-radius:12px;background:#fffaf0;color:#17324c}
+#sdNotes h3{margin:0 0 4px;font-size:1.05rem;color:#082a48}
+#sdNotes .sdn-sub{margin:0 0 10px;font-size:.88rem;color:#5f7891}
+#sdNotes textarea{width:100%;box-sizing:border-box;min-height:84px;padding:9px 10px;border:1px solid #c5d6e4;border-radius:8px;font:inherit;resize:vertical}
+#sdNotes input[type=datetime-local]{padding:8px 10px;border:1px solid #c5d6e4;border-radius:8px;font:inherit}
+#sdNotes label{display:block;font-size:.85rem;font-weight:600;margin:10px 0 4px;color:#082a48}
+#sdNotes .sdn-row{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin:8px 0}
+#sdNotes .sdn-count{font-size:.78rem;color:#5f7891;margin-left:auto}
+#sdNotes button{padding:9px 14px;border:0;border-radius:8px;background:#098de6;color:#fff;font:inherit;font-weight:600;cursor:pointer}
+#sdNotes button.sdn-alt{background:#fff;color:#b3261e;border:1px solid #e6b8b4;padding:6px 10px;font-size:.82rem}
+#sdNotes button[disabled]{opacity:.6;cursor:wait}
+#sdNotes .sdn-card{background:#fff;border:1px solid #f0dfb8;border-radius:10px;padding:10px 12px;margin:8px 0}
+#sdNotes .sdn-text{white-space:pre-wrap;margin:0 0 6px}
+#sdNotes .sdn-meta{display:flex;justify-content:space-between;gap:8px;align-items:center;flex-wrap:wrap;font-size:.8rem;color:#5f7891}
+#sdNotes .sdn-err{color:#b3261e;font-size:.88rem;margin:6px 0}
+#sdNotes .sdn-ok{color:#1b7f4c;font-size:.88rem;margin:6px 0}
+</style>
+<script>
+/* "Tell Jennifer" office messages for this demo (Tania, Dec 21 2026). Jennifer is the only teammate that answers a phone line,
+   so this box lives in her tab only. A message is stored against THIS demo's own Jennifer number and she hears it on her next call.
+   Same gate as the call list: the demo link id plus the exact email on file (confirmed once in the Your calls box). */
+(function () {
+  try {
+    var URL_API = 'https://swandesk-ai.netlify.app/.netlify/functions/sd-demo-calls';
+    var id = new URLSearchParams(location.search).get('id') || '';
+    if (!/^[A-Za-z0-9_-]{4,40}$/.test(id)) return;
+    var panel = document.getElementById('panel-jennifer');
+    if (!panel) return;
+    var KE = 'sd_calls_email_' + id;
+    function lsGet(k) { try { return localStorage.getItem(k) || ''; } catch (e) { return ''; } }
+    function lsDel(k) { try { localStorage.removeItem(k); } catch (e) {} }
+    function el(tag, cls, text) { var n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; return n; }
+
+    var box = el('div'); box.id = 'sdNotes';
+    var calls = document.getElementById('sdCalls'), anchor = panel.querySelector('.call-number');
+    if (calls && calls.parentNode) calls.parentNode.insertBefore(box, calls.nextSibling);
+    else if (anchor && anchor.parentNode) anchor.parentNode.insertBefore(box, anchor);
+    else panel.appendChild(box);
+
+    var MAX = 400, notes = [], busy = false, status = '', statusOk = false, draft = '', draftUntil = '', waiting = false;
+
+    function fmt(ms) { var d = new Date(ms); return isNaN(d) ? '' : d.toLocaleString([], { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }); }
+    function pad(n) { return (n < 10 ? '0' : '') + n; }
+    function localMin() { var d = new Date(Date.now() + 60000); return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()) + 'T' + pad(d.getHours()) + ':' + pad(d.getMinutes()); }
+
+    function head() {
+      box.textContent = '';
+      box.appendChild(el('h3', '', '💬 Tell Jennifer something'));
+      box.appendChild(el('p', 'sdn-sub', 'Type anything you want Jennifer to tell your callers. For example: "We are out of the office until 4 PM tomorrow." Or for one caller: "If Mr. Thomas John calls, tell him I got his message." These are special instructions on top of her script. They do not change her script, and she keeps all of her safety rules. She hears them on her next call.'));
+    }
+
+    function renderWaiting() {
+      head();
+      box.appendChild(el('p', 'sdn-sub', 'To protect your callers, first confirm your email in the "Your calls" box above. This box opens as soon as you do.'));
+    }
+
+    function render() {
+      head();
+      var ta = el('textarea'); ta.maxLength = MAX; ta.placeholder = 'e.g. We are out of the office until 4 PM tomorrow.'; ta.value = draft;
+      var count = el('span', 'sdn-count', (MAX - ta.value.length) + ' characters left');
+      ta.addEventListener('input', function () { draft = ta.value; count.textContent = (MAX - ta.value.length) + ' characters left'; });
+      box.appendChild(ta);
+      var row = el('div', 'sdn-row');
+      var lab = el('label', '', 'Keep this message until (optional)'); var dt = el('input'); dt.type = 'datetime-local'; dt.min = localMin(); dt.value = draftUntil;
+      dt.addEventListener('input', function () { draftUntil = dt.value; });
+      var left = el('div'); left.appendChild(lab); left.appendChild(dt);
+      left.appendChild(el('div', 'sdn-sub', 'Leave blank to keep it until you remove it.'));
+      var go = el('button', '', 'Add message'); go.disabled = busy;
+      row.appendChild(left); row.appendChild(count); box.appendChild(row);
+      box.appendChild(go);
+      go.addEventListener('click', function () { add(); });
+      if (status) box.appendChild(el('div', statusOk ? 'sdn-ok' : 'sdn-err', status));
+      if (notes.length) {
+        var h = el('p', 'sdn-sub', 'Messages Jennifer has right now:'); h.style.marginTop = '14px'; box.appendChild(h);
+        notes.forEach(function (n) {
+          var card = el('div', 'sdn-card'); card.appendChild(el('p', 'sdn-text', n.text));
+          var meta = el('div', 'sdn-meta'); meta.appendChild(el('span', '', n.until ? 'Until ' + fmt(n.until) : 'Stays until you remove it'));
+          var rm = el('button', 'sdn-alt', 'Remove'); rm.addEventListener('click', function () { remove(n.id, rm); });
+          meta.appendChild(rm); card.appendChild(meta); box.appendChild(card);
+        });
+      } else {
+        var none = el('p', 'sdn-sub', 'No messages right now. Jennifer is following her normal script.'); none.style.marginTop = '12px'; box.appendChild(none);
+      }
+    }
+
+    function api(body) {
+      body.id = id; body.email = lsGet(KE);
+      return fetch(URL_API, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
+        .then(function (r) { return r.json().catch(function () { return {}; }).then(function (d) { return { status: r.status, d: d }; }); });
+    }
+    function handle(res, okMsg) {
+      busy = false;
+      if (res.status === 403 || res.status === 404) { lsDel(KE); notes = []; status = ''; waitForEmail(); return; }
+      if (!res.d || !res.d.ok) { status = (res.d && res.d.error) || 'That did not go through. Please try again.'; statusOk = false; render(); return; }
+      notes = res.d.notes || [];
+      if (res.d.note) { status = res.d.note; statusOk = false; } else { status = okMsg || ''; statusOk = !!okMsg; }
+      render();
+    }
+    function load() {
+      if (busy) return; busy = true;
+      api({ action: 'notes_list' }).then(function (res) { handle(res, ''); }).catch(function () { busy = false; status = 'Your messages are not available right now. Check your connection and try again.'; statusOk = false; render(); });
+    }
+    function add() {
+      var text = (draft || '').replace(/\s+/g, ' ').trim();
+      if (!text) { status = 'Type your message for Jennifer first.'; statusOk = false; render(); return; }
+      var until = 0;
+      if (draftUntil) { until = new Date(draftUntil).getTime(); if (isNaN(until) || until <= Date.now()) { status = 'Pick an end time in the future, or leave it blank.'; statusOk = false; render(); return; } }
+      if (busy) return; busy = true; status = ''; render();
+      api({ action: 'notes_add', text: text, until: until }).then(function (res) {
+        var ok = res.d && res.d.ok; if (ok) { draft = ''; draftUntil = ''; }
+        handle(res, 'Saved. Jennifer will tell callers on her next call.');
+      }).catch(function () { busy = false; status = 'That did not go through. Check your connection and try again.'; statusOk = false; render(); });
+    }
+    function remove(noteId, btn) {
+      if (busy) return; busy = true; btn.disabled = true;
+      api({ action: 'notes_remove', noteId: noteId }).then(function (res) { handle(res, 'Removed. Jennifer will stop mentioning it.'); })
+        .catch(function () { busy = false; btn.disabled = false; status = 'That did not go through. Please try again.'; statusOk = false; render(); });
+    }
+
+    function waitForEmail() {
+      if (waiting) return; waiting = true; renderWaiting();
+      var t = setInterval(function () { if (lsGet(KE)) { clearInterval(t); waiting = false; load(); } }, 1500);
+    }
+
+    if (lsGet(KE)) load(); else waitForEmail();
+  } catch (e) { /* never break the demo page */ }
+})();
+</script>
 </body>
 </html>
