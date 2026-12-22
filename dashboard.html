@@ -693,5 +693,138 @@
   } catch (e) {}
 })();
 </script>
+<style>
+#sdCalls{margin:14px 0;padding:14px;border:1px solid #dce8f1;border-radius:12px;background:#f4fafd;color:#17324c}
+#sdCalls h3{margin:0 0 4px;font-size:1.05rem;color:#082a48}
+#sdCalls .sdc-sub{margin:0 0 10px;font-size:.88rem;color:#5f7891}
+#sdCalls .sdc-row{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0}
+#sdCalls input{flex:1 1 220px;padding:9px 10px;border:1px solid #c5d6e4;border-radius:8px;font:inherit}
+#sdCalls button{padding:9px 14px;border:0;border-radius:8px;background:#098de6;color:#fff;font:inherit;font-weight:600;cursor:pointer}
+#sdCalls button.sdc-alt{background:#fff;color:#098de6;border:1px solid #098de6}
+#sdCalls button[disabled]{opacity:.6;cursor:wait}
+#sdCalls .sdc-card{background:#fff;border:1px solid #dce8f1;border-radius:10px;padding:10px 12px;margin:8px 0}
+#sdCalls .sdc-card.sdc-new{border-color:#098de6;box-shadow:0 0 0 2px rgba(9,141,230,.15)}
+#sdCalls .sdc-head{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;font-weight:700}
+#sdCalls .sdc-meta{font-size:.82rem;color:#5f7891;margin:2px 0 6px}
+#sdCalls .sdc-msg{white-space:pre-wrap;margin:6px 0}
+#sdCalls .sdc-badge{background:#098de6;color:#fff;border-radius:999px;padding:1px 8px;font-size:.72rem;margin-left:6px}
+#sdCalls .sdc-err{color:#b3261e;font-size:.88rem;margin:6px 0}
+#sdCalls audio{width:100%;margin-top:6px}
+.tab .sdc-dot{display:inline-block;width:9px;height:9px;border-radius:50%;background:#e5484d;margin-left:6px;vertical-align:middle}
+</style>
+<script>
+/* Jennifer's call list for this demo (Tania, Dec 21 2026). Only after the client confirms the email on file for this link.
+   Calls are fetched from SwanDesk AI's own server, and only calls Jennifer answered on THIS demo's number are ever returned. */
+(function () {
+  try {
+    var URL_CALLS = 'https://swandesk-ai.netlify.app/.netlify/functions/sd-demo-calls';
+    var id = new URLSearchParams(location.search).get('id') || '';
+    if (!/^[A-Za-z0-9_-]{4,40}$/.test(id)) return;
+    var panel = document.getElementById('panel-jennifer');
+    if (!panel) return;
+    var KE = 'sd_calls_email_' + id, KS = 'sd_calls_seen_' + id;
+    function lsGet(k) { try { return localStorage.getItem(k) || ''; } catch (e) { return ''; } }
+    function lsSet(k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
+    function lsDel(k) { try { localStorage.removeItem(k); } catch (e) {} }
+    function el(tag, cls, text) { var n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; return n; }
+
+    Array.prototype.forEach.call(panel.querySelectorAll('.note'), function (n) {
+      if (/Automatic call recordings/i.test(n.textContent)) n.textContent = 'Your calls appear in the box above as they happen: the time, who called, the message Jennifer took, and the recording. It checks for new calls every minute while this page is open.';
+    });
+
+    var box = el('div'); box.id = 'sdCalls';
+    var anchor = panel.querySelector('.call-number');
+    if (anchor && anchor.parentNode) anchor.parentNode.insertBefore(box, anchor); else panel.appendChild(box);
+
+    var email = lsGet(KE), calls = [], prevSeen = parseInt(lsGet(KS), 10) || 0, busy = false, lastErr = '';
+    var tab = document.querySelector('.tab[data-tab="jennifer"]');
+
+    function isActive() { return panel.classList.contains('active'); }
+    function newest() { var m = 0; calls.forEach(function (c) { var t = Date.parse(c.at) || 0; if (t > m) m = t; }); return m; }
+    function markSeen() { var m = newest(); if (m) { lsSet(KS, String(m)); } setDot(0); }
+    function setDot(n) {
+      if (!tab) return;
+      var d = tab.querySelector('.sdc-dot');
+      if (n > 0 && !d) tab.appendChild(el('span', 'sdc-dot'));
+      if (!n && d) d.parentNode.removeChild(d);
+    }
+    if (tab) tab.addEventListener('click', function () { setTimeout(function () { if (calls.length) { markSeen(); render(); } }, 50); });
+
+    function when(iso) { var d = new Date(iso); return isNaN(d) ? '' : d.toLocaleString([], { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }); }
+    function dur(s) { if (!s) return ''; var m = Math.floor(s / 60), r = s % 60; return (m ? m + ' min ' : '') + r + ' s'; }
+
+    function askEmail(msg) {
+      box.textContent = '';
+      box.appendChild(el('h3', '', '📞 Your calls'));
+      box.appendChild(el('p', 'sdc-sub', 'To protect your callers, confirm the email address this demo was sent to. Then every call Jennifer answers on your line shows up here, with her message and the recording.'));
+      var row = el('div', 'sdc-row'), inp = el('input'); inp.type = 'email'; inp.placeholder = 'Your email'; inp.setAttribute('autocomplete', 'email');
+      var go = el('button', '', 'Show my calls');
+      row.appendChild(inp); row.appendChild(go); box.appendChild(row);
+      if (msg) box.appendChild(el('div', 'sdc-err', msg));
+      function submit() { var v = (inp.value || '').trim(); if (!v) return; email = v; go.disabled = true; load(true); }
+      go.addEventListener('click', submit);
+      inp.addEventListener('keydown', function (e) { if (e.key === 'Enter') submit(); });
+    }
+
+    function render() {
+      box.textContent = '';
+      box.appendChild(el('h3', '', '📞 Your calls'));
+      box.appendChild(el('p', 'sdc-sub', 'Calls Jennifer answered on your demo number in the last 14 days. This list checks for new calls every minute while this page is open.'));
+      var row = el('div', 'sdc-row'), rf = el('button', 'sdc-alt', 'Check for new calls');
+      rf.addEventListener('click', function () { load(false); }); row.appendChild(rf); box.appendChild(row);
+      if (lastErr) box.appendChild(el('div', 'sdc-err', lastErr));
+      if (!calls.length && !lastErr) box.appendChild(el('p', 'sdc-sub', 'No calls yet. Call your Jennifer number and it will appear here within a minute.'));
+      calls.forEach(function (c) {
+        var isNew = (Date.parse(c.at) || 0) > prevSeen;
+        var card = el('div', 'sdc-card' + (isNew ? ' sdc-new' : ''));
+        var head = el('div', 'sdc-head'); var left = el('span', '', c.caller || 'Unknown number');
+        if (isNew) left.appendChild(el('span', 'sdc-badge', 'NEW'));
+        head.appendChild(left); head.appendChild(el('span', '', when(c.at))); card.appendChild(head);
+        card.appendChild(el('div', 'sdc-meta', (c.done ? 'Call length: ' + (dur(c.secs) || 'under 1 second') : 'Call in progress')));
+        card.appendChild(el('div', 'sdc-msg', c.message));
+        if (c.done && c.secs >= 3) {
+          var pb = el('button', 'sdc-alt', '▶ Play recording'), slot = el('div');
+          pb.addEventListener('click', function () { play(c.id, pb, slot); });
+          card.appendChild(pb); card.appendChild(slot);
+        }
+        box.appendChild(card);
+      });
+    }
+
+    function play(callId, btn, slot) {
+      btn.disabled = true; btn.textContent = 'Loading recording...'; slot.textContent = '';
+      fetch(URL_CALLS, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'audio', id: id, email: email, callId: callId }) })
+        .then(function (r) {
+          if (!r.ok) return r.json().catch(function () { return {}; }).then(function (d) { throw new Error(d.error || 'The recording is not available yet.'); });
+          return r.blob();
+        })
+        .then(function (b) {
+          var a = el('audio'); a.controls = true; a.src = URL.createObjectURL(b); slot.appendChild(a);
+          btn.style.display = 'none'; try { a.play(); } catch (e) {}
+        })
+        .catch(function (e) { btn.disabled = false; btn.textContent = '▶ Play recording'; slot.appendChild(el('div', 'sdc-err', e.message || 'The recording is not available yet.')); });
+    }
+
+    function load(fromForm) {
+      if (busy || !email) return; busy = true;
+      fetch(URL_CALLS, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: id, email: email }) })
+        .then(function (r) { return r.json().catch(function () { return {}; }).then(function (d) { return { status: r.status, d: d }; }); })
+        .then(function (res) {
+          busy = false;
+          if (res.status === 403 || res.status === 404 || res.status === 400) { lsDel(KE); email = ''; askEmail(fromForm ? (res.d.error || 'That email does not match this demo.') : ''); return; }
+          if (!res.d || !res.d.ok) { lastErr = (res.d && res.d.error) || 'Jennifer\'s calls are not available right now.'; if (fromForm) lsSet(KE, email); render(); return; }
+          lsSet(KE, email); lastErr = '';
+          calls = res.d.calls || [];
+          render();
+          if (isActive()) { markSeen(); } else { setDot(calls.filter(function (c) { return (Date.parse(c.at) || 0) > prevSeen; }).length); }
+        })
+        .catch(function () { busy = false; lastErr = 'Jennifer\'s calls are not available right now. Check your connection and try again.'; render(); });
+    }
+
+    if (email) { render(); load(false); } else { askEmail(''); }
+    setInterval(function () { if (document.visibilityState === 'visible' && email) load(false); }, 60000);
+  } catch (e) { /* never break the demo page */ }
+})();
+</script>
 </body>
 </html>
