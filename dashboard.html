@@ -154,6 +154,7 @@
       }
       var payload = res.d.payload || {};
       payload._linkId = linkId;
+      try { localStorage.setItem('sd_calls_email_' + linkId, email); } catch (e) {}
       var existingRec = loadClient();
       payload.activatedAt = (existingRec && existingRec._linkId === linkId && existingRec.activatedAt) || new Date().toISOString();
       saveClient(payload);
@@ -192,17 +193,23 @@
   }
 
   var trialDays = client.trialDays || 7;
+  var isPaid = client.plan === 'paid';
   var activated = new Date(client.activatedAt);
-  var trialEnd = new Date(activated.getTime() + trialDays * 24 * 60 * 60 * 1000);
+  // Dec 22 2026: when the server extends a trial, the demo-ping script near the bottom saves the later end date here as trialEndsAt.
+  var extEnd = client.trialEndsAt ? new Date(client.trialEndsAt) : null;
+  var trialEnd = (extEnd && !isNaN(extEnd)) ? extEnd : new Date(activated.getTime() + trialDays * 24 * 60 * 60 * 1000);
   var now = new Date();
   var msLeft = trialEnd - now;
   var daysLeft = Math.max(0, Math.ceil(msLeft / (24 * 60 * 60 * 1000)));
 
   document.getElementById('hdBiz').innerHTML =
-    (client.business || 'Your business') + '<small>Activated ' + activated.toLocaleDateString() + '</small>';
+    (client.business || 'Your business') + '<small>' + (isPaid ? 'SwanDesk AI \u00b7 live since ' : 'Activated ') + activated.toLocaleDateString() + '</small>';
+  if (isPaid) document.title = 'SwanDesk AI | Your Workspace';
 
   var pill = document.getElementById('daysPill');
-  if (msLeft <= 0) {
+  if (isPaid) {
+    pill.textContent = 'Active';
+  } else if (msLeft <= 0) {
     pill.textContent = 'Trial ended';
     pill.classList.add('urgent');
   } else {
@@ -216,7 +223,8 @@
   // without the client retyping anything. The older personalized-link format (#setup=...) has no id
   // on file server-side, so it falls back to a direct note to WebSwan instead.
   var purchaseBtn = document.getElementById('purchaseBtn');
-  if (purchaseBtn) {
+  if (purchaseBtn && isPaid) purchaseBtn.style.display = 'none';
+  if (purchaseBtn && !isPaid) {
     purchaseBtn.addEventListener('click', function () {
       if (!client._linkId) {
         window.location.href = 'index.html#request';
@@ -239,7 +247,7 @@
     });
   }
 
-  if (msLeft <= 0) {
+  if (msLeft <= 0 && !isPaid) {
     app.innerHTML =
       '<div class="locked-screen">' +
       '<h2 style="color:var(--ocean)">Your 7-day trial has ended</h2>' +
@@ -679,10 +687,22 @@
 (function () {
   try {
     var id = new URLSearchParams(location.search).get("id");
-    if (!id) return;
+    var sc = null; try { sc = JSON.parse(localStorage.getItem('sd_client_v1') || 'null'); } catch (e) {}
+    if (!id && sc) id = sc._linkId || '';
+    if (!id || (sc && sc.plan === 'paid')) return;
     fetch("https://webswan-billing.netlify.app/.netlify/functions/swandesk-demo-ping", {
       method: "POST", headers: { "Content-Type": "text/plain" }, body: JSON.stringify({ id: id })
     }).then(function (r) { return r.json(); }).then(function (d) {
+      if (d && d.endsAt && !d.expired && sc && sc._linkId === id) {
+        try {
+          // Only ever LATER than the page's own 7 days: an extension from WebSwan, never a shorter trial.
+          var pageEnd = Date.parse(sc.activatedAt) + (sc.trialDays || 7) * 86400000, srvEnd = Date.parse(d.endsAt);
+          if (srvEnd > pageEnd && (!sc.trialEndsAt || Date.parse(sc.trialEndsAt) !== srvEnd)) {
+            sc.trialEndsAt = d.endsAt; localStorage.setItem('sd_client_v1', JSON.stringify(sc));
+            if (document.querySelector('.locked-screen') && /trial has ended/i.test(document.body.innerText) && !sessionStorage.getItem('sd_trial_fix')) { sessionStorage.setItem('sd_trial_fix', '1'); location.reload(); }
+          }
+        } catch (e) {}
+      }
       if (d && d.expired) {
         var m = document.createElement("div");
         m.style.cssText = "position:fixed;inset:0;background:#0b1f3a;color:#fff;display:flex;align-items:center;justify-content:center;text-align:center;padding:24px;z-index:99999;font:18px/1.5 system-ui";
@@ -722,6 +742,7 @@
   try {
     var URL_CALLS = 'https://swandesk-ai.netlify.app/.netlify/functions/sd-demo-calls';
     var id = new URLSearchParams(location.search).get('id') || '';
+    if (!id) { try { id = (JSON.parse(localStorage.getItem('sd_client_v1') || 'null') || {})._linkId || ''; } catch (e) { id = ''; } }
     if (!/^[A-Za-z0-9_-]{4,40}$/.test(id)) return;
     var panel = document.getElementById('panel-jennifer');
     if (!panel) return;
@@ -879,6 +900,7 @@
   try {
     var URL_API = 'https://swandesk-ai.netlify.app/.netlify/functions/sd-demo-calls';
     var id = new URLSearchParams(location.search).get('id') || '';
+    if (!id) { try { id = (JSON.parse(localStorage.getItem('sd_client_v1') || 'null') || {})._linkId || ''; } catch (e) { id = ''; } }
     if (!/^[A-Za-z0-9_-]{4,40}$/.test(id)) return;
     var panel = document.getElementById('panel-jennifer');
     if (!panel) return;
