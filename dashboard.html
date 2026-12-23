@@ -344,17 +344,32 @@
   // trip, not a cosmetic note: the looped-in agent gets the ORIGINAL agent's last question (plus every
   // shared file) through the same /api/ask-agent endpoint, and the answer lands right in this same thread,
   // clearly attributed, so it reads as one conversation instead of four separate silos.
+  function loopToast(msg) {
+    try {
+      var t = document.getElementById('loopToastBox');
+      if (!t) { t = document.createElement('div'); t.id = 'loopToastBox'; t.setAttribute('role', 'status'); t.style.cssText = 'position:fixed;left:50%;bottom:24px;transform:translateX(-50%);max-width:90vw;background:#12304a;color:#fff;padding:12px 18px;border-radius:12px;font-size:.95rem;z-index:99999;box-shadow:0 6px 24px rgba(0,0,0,.3)'; document.body.appendChild(t); }
+      t.textContent = msg; t.style.display = 'block'; clearTimeout(t._h); t._h = setTimeout(function () { t.style.display = 'none'; }, 6000);
+    } catch (e) {}
+  }
+  function loopShowTab(id) {
+    try { var b = document.querySelector('.tab[data-tab="' + id + '"]'); if (b) b.click(); window.scrollTo({ top: 0, behavior: 'smooth' }); } catch (e) {}
+  }
+  function loopShowLog(id) {
+    try { var el = document.getElementById('log-' + id); if (el) el.scrollIntoView({ behavior: 'smooth', block: 'end' }); } catch (e) {}
+  }
   function loopIn(fromId, toId) {
     var fromHist = getHistory(fromId);
     var lastUser = [].concat(fromHist).reverse().find(function (m) { return m.role === 'user'; });
     if (!lastUser) {
       var h0 = getHistory(fromId);
       h0.push({ role: 'sys', content: 'Ask ' + AGENT_NAMES[fromId] + ' something first, then loop in ' + AGENT_NAMES[toId] + ' on it.' });
-      setHistory(fromId, h0); renderLog(fromId);
+      loopShowTab(toId);
+      loopToast('Opened ' + AGENT_NAMES[toId] + '. Ask your question there, then use Loop in to bring in anyone else.');
       return;
     }
     var h = getHistory(fromId);
     h.push({ role: 'sys', content: '🔁 Looping in ' + AGENT_NAMES[toId] + '...' });
+    loopToast('Looping in ' + AGENT_NAMES[toId] + '... their answer will appear in ' + AGENT_NAMES[fromId] + "'s chat.");
     setHistory(fromId, h); renderLog(fromId);
 
     var question = AGENT_NAMES[fromId] + ' is looping you in on something the client just asked: "' + lastUser.content +
@@ -372,6 +387,7 @@
         hh.push({ role: 'assistant', content: answer, from: toId, citations: data.citations || [] });
         setHistory(fromId, hh);
         renderLog(fromId);
+        loopToast(AGENT_NAMES[toId] + ' answered. Showing it now.'); loopShowLog(fromId);
         speak(answer);
       })
       .catch(function () {
