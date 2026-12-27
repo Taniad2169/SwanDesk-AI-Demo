@@ -12,14 +12,13 @@
   header { background:var(--swan); color:#fff; padding:14px 20px; display:flex; align-items:center; gap:10px; }
   header img { height:34px; }
   header strong { font-size:1.1rem; flex:1; }
-  header a { color:#fff; text-decoration:none; font-size:.85rem; border:1px solid rgba(255,255,255,.6); padding:6px 12px; border-radius:8px; }
+  header a, header button.hdr { color:#fff; text-decoration:none; font-size:.85rem; border:1px solid rgba(255,255,255,.6); padding:6px 12px; border-radius:8px; background:none; cursor:pointer; font:inherit; }
   main { max-width:560px; margin:0 auto; padding:30px 20px 60px; }
   .box { background:#fff; border:1px solid var(--line); border-radius:14px; padding:24px; margin-top:16px; }
   h1 { color:var(--ocean); font-size:1.3rem; margin:0 0 6px; }
   h2 { color:var(--ocean); font-size:1.1rem; margin:0 0 6px; }
   p.sub { color:var(--muted); font-size:.9rem; margin:0 0 16px; }
   label { font-weight:700; font-size:.88rem; color:var(--ink); display:block; margin-bottom:14px; }
-  label span { display:block; font-weight:400; color:var(--muted); font-size:.82rem; margin-top:3px; }
   input { font:inherit; width:100%; padding:11px 12px; border:1px solid var(--line); border-radius:8px; margin-top:6px; }
   button, .btn { font:inherit; font-weight:700; background:var(--swan); color:#fff; border:0; padding:12px 18px; border-radius:8px; cursor:pointer; }
   button:hover, .btn:hover { background:var(--ocean); }
@@ -33,6 +32,7 @@
   .view { display:none; }
   .view.on { display:block; }
   .fine { font-size:.82rem; color:var(--muted); margin-top:14px; }
+  .whoami { font-size:.85rem; color:var(--muted); margin:-6px 0 16px; }
 </style>
 </head>
 <body>
@@ -40,21 +40,21 @@
 <header>
   <img src="WSlogo.png" alt="The WebSwan logo">
   <strong>SwanDesk AI &mdash; Staff</strong>
+  <button class="hdr" id="signOutBtn" hidden>Sign out</button>
   <a href="index.html">Exit</a>
 </header>
 
 <main>
 
 <div class="box" id="gate">
-  <h1 id="gateTitle">Staff login</h1>
-  <p class="sub" id="gateSub">This page is for WebSwan staff only.</p>
-  <label>Password<input type="password" id="pw"></label>
-  <label id="pw2wrap" hidden>Repeat password<input type="password" id="pw2"></label>
-  <button id="go">Enter</button>
+  <h1>Staff sign-in</h1>
+  <p class="sub">This page is for WebSwan administrators only. Sign in with the Google account WebSwan uses for SwanDesk AI -- the server checks it on every request, so no password made up in a browser can get in here.</p>
+  <button id="signInBtn">Sign in with Google</button>
   <div class="err" id="gateErr"></div>
 </div>
 
 <div class="box" id="app" hidden>
+  <div class="whoami" id="whoami"></div>
   <div class="tabs">
     <div class="tab on" data-v="blank">Preview blank workspace</div>
     <div class="tab" data-v="client">Open a client's demo (no 7-day limit)</div>
@@ -68,136 +68,116 @@
 
   <div class="view" id="v-client">
     <h2>Open a client's demo as owner</h2>
-    <p class="sub">Paste the personal link WebSwan sent this client (or just the part after <code>?id=</code>), plus the email on file for it. This loads their exact workspace &mdash; their business info and agent setup &mdash; but as a paid/owner view, so the 7-day countdown never applies, however it's set for the client themselves.</p>
+    <p class="sub">Paste the personal link WebSwan sent this client (or just the part after <code>?id=</code>). The server checks your Google sign-in is a WebSwan admin account before it hands back anything -- you don't need the client's email. This loads their exact workspace, their business info and agent setup, with the 7-day countdown switched off for your view only; the client's own copy, their own clock and their own browser are untouched.</p>
     <label>Client's demo link or ID<input type="text" id="cLink" placeholder="https://swandesk-ai-demo.netlify.app/dashboard.html?id=... or just the id"></label>
-    <label>Email on file for this client<input type="email" id="cEmail" placeholder="client@example.com"></label>
     <button id="goClient">Open as owner</button>
     <div class="err" id="clientErr"></div>
   </div>
 
-  <p class="fine">This only changes what loads in <em>your own</em> browser right now. The client's own link, their 7-day clock, and their own browser are untouched.</p>
+  <p class="fine">This only changes what loads in <em>your own</em> signed-in browser right now.</p>
 </div>
 
 </main>
 
-<script>
-(function () {
-  var P = 'sdstaff_pw', S = 'sdstaff_salt', OK_KEY = 'sdstaff_ok';
-  var $ = function (id) { return document.getElementById(id); };
-  async function hash(pw, salt) {
-    var b = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(salt + pw));
-    return Array.prototype.map.call(new Uint8Array(b), function (x) { return x.toString(16).padStart(2, '0'); }).join('');
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/12.14.0/firebase-app.js";
+import { getAuth, GoogleAuthProvider, signInWithPopup, signInWithRedirect, getRedirectResult, onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/12.14.0/firebase-auth.js";
+
+// Same Firebase project SwanDesk AI's real admin/partner/client apps use (swan-desk-ai repo's auth.js) --
+// a Firebase web API key is not a secret; what actually gates access is the server-side check in
+// sd-demo-link.mjs's "ownerPreview" action (whoIs + isAdmin against the real ADMINS list), not this key.
+const app = initializeApp({ apiKey: "AIzaSyBxuPZnF8rSZPkmoeqNR_9PQtFUJNKU3JM", authDomain: "webswan-gigoia-task.firebaseapp.com", projectId: "webswan-gigoia-task", appId: "1:970866236717:web:63ddb5c2557d083b8bc7a4" });
+const auth = getAuth(app);
+const API_BASE = "https://swandesk-ai.netlify.app/.netlify/functions/";
+
+const $ = (id) => document.getElementById(id);
+
+async function signIn() {
+  const p = new GoogleAuthProvider();
+  if (/Android|iPhone|iPad|iPod|FBAN|FBAV|Instagram|Line\//i.test(navigator.userAgent)) return signInWithRedirect(auth, p);
+  try { return await signInWithPopup(auth, p); }
+  catch (e) {
+    if (/popup-blocked|operation-not-supported|web-storage-unsupported/.test(String(e && e.code))) return signInWithRedirect(auth, p);
+    throw e;
   }
+}
+async function api(fn, body) {
+  const tok = auth.currentUser ? await auth.currentUser.getIdToken() : "";
+  const r = await fetch(API_BASE + fn, { method: "POST", headers: { "Content-Type": "application/json", Authorization: "Bearer " + tok }, body: JSON.stringify(body || {}) });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(j.error || "Something went wrong (" + r.status + ")");
+  return j;
+}
 
-  var first = !localStorage.getItem(P);
-  $('gateTitle').textContent = first ? 'Create your staff password' : 'Staff login';
-  $('gateSub').textContent = first
-    ? 'Set a password for this page, just on this device. WebSwan staff only.'
-    : 'This page is for WebSwan staff only.';
-  $('pw2wrap').hidden = !first;
+$("signInBtn").onclick = () => signIn().catch((e) => { $("gateErr").textContent = e.message; });
+$("signOutBtn").onclick = () => signOut(auth);
+getRedirectResult(auth).catch((e) => { $("gateErr").textContent = e.message; });
 
-  function openApp() {
-    sessionStorage.setItem(OK_KEY, '1');
-    $('gate').hidden = true;
-    $('app').hidden = false;
-  }
+onAuthStateChanged(auth, (u) => {
+  $("gate").hidden = !!u;
+  $("app").hidden = !u;
+  $("signOutBtn").hidden = !u;
+  if (u) $("whoami").textContent = "Signed in as " + (u.email || "unknown") + ". If this isn't a WebSwan admin account, the server will refuse the client-preview action below.";
+});
 
-  $('go').onclick = async function () {
-    var pw = $('pw').value;
-    $('gateErr').textContent = '';
-    if (first) {
-      if (pw.length < 8) { $('gateErr').textContent = 'Use at least 8 characters.'; return; }
-      if (pw !== $('pw2').value) { $('gateErr').textContent = "Passwords don't match."; return; }
-      var salt = crypto.getRandomValues(new Uint32Array(4)).join('-');
-      localStorage.setItem(S, salt);
-      localStorage.setItem(P, await hash(pw, salt));
-      openApp();
-    } else if (await hash(pw, localStorage.getItem(S)) === localStorage.getItem(P)) {
-      openApp();
-    } else {
-      $('gateErr').textContent = 'Wrong password.';
-    }
-  };
-  $('pw').addEventListener('keydown', function (e) { if (e.key === 'Enter') $('go').click(); });
-  $('pw2').addEventListener('keydown', function (e) { if (e.key === 'Enter') $('go').click(); });
-  if (sessionStorage.getItem(OK_KEY) && !first) openApp();
-
-  document.querySelectorAll('.tab').forEach(function (t) {
-    t.addEventListener('click', function () {
-      document.querySelectorAll('.tab').forEach(function (x) { x.classList.remove('on'); });
-      document.querySelectorAll('.view').forEach(function (x) { x.classList.remove('on'); });
-      t.classList.add('on');
-      $('v-' + t.dataset.v).classList.add('on');
-    });
+document.querySelectorAll(".tab").forEach((t) => {
+  t.addEventListener("click", () => {
+    document.querySelectorAll(".tab").forEach((x) => x.classList.remove("on"));
+    document.querySelectorAll(".view").forEach((x) => x.classList.remove("on"));
+    t.classList.add("on");
+    $("v-" + t.dataset.v).classList.add("on");
   });
+});
 
-  // ---- Preview blank workspace: a generic owner record, no real client, no countdown ----
-  $('goBlank').onclick = function () {
-    var payload = {
-      business: 'WebSwan Staff Preview',
-      industry: '',
-      address: '',
-      hours: '',
-      plan: 'paid',
-      trialDays: 7,
-      activatedAt: new Date().toISOString(),
-      agents: {}
-    };
-    localStorage.setItem('sd_client_v1', JSON.stringify(payload));
-    location.href = 'dashboard.html';
+// ---- Preview blank workspace: a generic owner record, no real client, no countdown ----
+$("goBlank").onclick = () => {
+  const payload = {
+    business: "WebSwan Staff Preview", industry: "", address: "", hours: "",
+    plan: "paid", trialDays: 7, activatedAt: new Date().toISOString(), agents: {}
   };
+  localStorage.setItem("sd_client_v1", JSON.stringify(payload));
+  location.href = "dashboard.html";
+};
 
-  // ---- Open a specific client's demo as owner: look up their real setup, force plan to paid ----
-  function extractId(v) {
-    v = (v || '').trim();
-    if (!v) return '';
-    try {
-      if (/^https?:\/\//i.test(v)) {
-        var u = new URL(v);
-        var fromQuery = u.searchParams.get('id');
-        if (fromQuery) return fromQuery;
-      }
-    } catch (e) { /* not a full URL, fall through */ }
-    var m = v.match(/[?&]id=([A-Za-z0-9_-]{4,40})/);
-    if (m) return m[1];
-    if (/^[A-Za-z0-9_-]{4,40}$/.test(v)) return v;
-    return '';
+// ---- Open a specific client's demo as owner: server verifies the sign-in, then hands back the real setup ----
+function extractId(v) {
+  v = (v || "").trim();
+  if (!v) return "";
+  try {
+    if (/^https?:\/\//i.test(v)) {
+      const u = new URL(v);
+      const fromQuery = u.searchParams.get("id");
+      if (fromQuery) return fromQuery;
+    }
+  } catch (e) { /* not a full URL, fall through */ }
+  const m = v.match(/[?&]id=([A-Za-z0-9_-]{4,40})/);
+  if (m) return m[1];
+  if (/^[A-Za-z0-9_-]{4,40}$/.test(v)) return v;
+  return "";
+}
+
+$("goClient").onclick = async () => {
+  const id = extractId($("cLink").value);
+  const errEl = $("clientErr");
+  errEl.textContent = "";
+  if (!id) { errEl.textContent = "Couldn't find a demo link id in that -- paste the full link or just the id."; return; }
+  const btn = $("goClient");
+  btn.disabled = true; btn.textContent = "Checking your sign-in...";
+  try {
+    const res = await api("sd-demo-link", { action: "ownerPreview", id });
+    const payload = res.payload || {};
+    payload._linkId = id;
+    payload._ownerPreview = true; // this browser only -- the client's own plan/clock is untouched server-side
+    payload.plan = "paid"; // removes the 7-day countdown for this owner view
+    payload.activatedAt = payload.activatedAt || new Date().toISOString();
+    localStorage.setItem("sd_client_v1", JSON.stringify(payload));
+    location.href = "dashboard.html";
+  } catch (e) {
+    errEl.textContent = e.message;
+  } finally {
+    btn.disabled = false; btn.textContent = "Open as owner";
   }
-
-  $('goClient').onclick = function () {
-    var id = extractId($('cLink').value);
-    var email = ($('cEmail').value || '').trim();
-    var errEl = $('clientErr');
-    errEl.textContent = '';
-    if (!id) { errEl.textContent = "Couldn't find a demo link id in that -- paste the full link or just the id."; return; }
-    if (!email) { errEl.textContent = 'Enter the email on file for this client.'; return; }
-    var btn = $('goClient');
-    btn.disabled = true; btn.textContent = 'Looking up...';
-    fetch('https://swandesk-ai.netlify.app/.netlify/functions/sd-demo-link', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ action: 'lookup', id: id, email: email })
-    }).then(function (r) {
-      return r.json().catch(function () { return {}; }).then(function (d) { return { ok: r.ok, d: d }; });
-    }).then(function (res) {
-      btn.disabled = false; btn.textContent = 'Open as owner';
-      if (!res.ok || !res.d || !res.d.ok) {
-        errEl.textContent = (res.d && res.d.error) || "Could not find that client's demo. Check the link/id and email.";
-        return;
-      }
-      var payload = res.d.payload || {};
-      payload._linkId = id;
-      payload._ownerPreview = true; // this browser only -- the client's own plan/clock is untouched server-side
-      payload.plan = 'paid'; // removes the 7-day countdown for this owner view
-      payload.activatedAt = payload.activatedAt || new Date().toISOString();
-      localStorage.setItem('sd_client_v1', JSON.stringify(payload));
-      location.href = 'dashboard.html';
-    }).catch(function () {
-      btn.disabled = false; btn.textContent = 'Open as owner';
-      errEl.textContent = 'Network error, please try again.';
-    });
-  };
-})();
+};
 </script>
 </body>
 </html>

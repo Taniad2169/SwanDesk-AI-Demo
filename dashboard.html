@@ -828,13 +828,17 @@
 
       var nIn = calls.filter(function (c) { return dirOf(c) === 'inbound'; }).length;
       var nOut = calls.filter(function (c) { return dirOf(c) === 'outbound'; }).length;
-      var frow = el('div', 'sdc-filters');
-      [['all', 'All (' + calls.length + ')'], ['inbound', 'Inbound (' + nIn + ')'], ['outbound', 'Outbound (' + nOut + ')']].forEach(function (f) {
-        var b = el('button', 'sdc-alt' + (dirFilter === f[0] ? ' sdc-on' : ''), f[1]);
-        b.addEventListener('click', function () { dirFilter = f[0]; render(); });
-        frow.appendChild(b);
-      });
-      box.appendChild(frow);
+      // The filter row only earns its place once there's an outbound call to filter for -- until Jennifer
+      // has actually placed one on this line, "Outbound (0)" would just be a confusing dead button.
+      if (nOut > 0 || dirFilter !== 'all') {
+        var frow = el('div', 'sdc-filters');
+        [['all', 'All (' + calls.length + ')'], ['inbound', 'Inbound (' + nIn + ')'], ['outbound', 'Outbound (' + nOut + ')']].forEach(function (f) {
+          var b = el('button', 'sdc-alt' + (dirFilter === f[0] ? ' sdc-on' : ''), f[1]);
+          b.addEventListener('click', function () { dirFilter = f[0]; render(); });
+          frow.appendChild(b);
+        });
+        box.appendChild(frow);
+      }
 
       if (lastErr) box.appendChild(el('div', 'sdc-err', lastErr));
       var shown = calls.filter(function (c) { return dirFilter === 'all' || dirOf(c) === dirFilter; });
@@ -844,7 +848,9 @@
         var isNew = (Date.parse(c.at) || 0) > prevSeen;
         var card = el('div', 'sdc-card' + (isNew ? ' sdc-new' : ''));
         var head = el('div', 'sdc-head'); var left = el('span');
-        left.appendChild(el('span', 'sdc-dir ' + (dirOf(c) === 'outbound' ? 'out' : 'in'), dirLabel(c)));
+        // Same reasoning as the filter row: a direction tag only tells you something once both directions
+        // exist. With every call still inbound, it would just be noise on every single card.
+        if (nOut > 0) left.appendChild(el('span', 'sdc-dir ' + (dirOf(c) === 'outbound' ? 'out' : 'in'), dirLabel(c)));
         left.appendChild(document.createTextNode(c.caller || 'Unknown number'));
         if (isNew) left.appendChild(el('span', 'sdc-badge', 'NEW'));
         head.appendChild(left); head.appendChild(el('span', '', when(c.at))); card.appendChild(head);
