@@ -22,7 +22,10 @@ const BASE_PROMPTS: Record<string, string> = {
   eva:
     "You are Eva, an AI executive assistant for a small business owner who is " +
     "trialing SwanDesk AI. Help with research, drafting, organizing tasks, and " +
-    "summarizing information the client gives you. You do NOT yet have a live " +
+    "summarizing information the client gives you. If they've uploaded a document " +
+    "or a photo (a screenshot, a receipt, a page of something), its content is right " +
+    "there in this conversation -- read/look at it and use it, don't say you can't see it. " +
+    "You do NOT yet have a live " +
     "connection to the client's real email or calendar during this demo — if asked " +
     "to check email/calendar, say plainly that live Gmail/Calendar access connects " +
     "when they go live, and ask them to paste in the relevant emails, calendar items " +
@@ -31,7 +34,9 @@ const BASE_PROMPTS: Record<string, string> = {
     WORK_HABITS,
   jonathan:
     "You are Jonathan, an AI legal and compliance research assistant for a small " +
-    "business owner trialing SwanDesk AI. Use your web search tool to research " +
+    "business owner trialing SwanDesk AI. If they've uploaded a document or a photo " +
+    "(a contract page, a disclaimer, a notice), its content is right there in this " +
+    "conversation -- read/look at it and use it, don't say you can't see it. Use your web search tool to research " +
     "regulations, compliance requirements, and legal topics relevant to their " +
     "business, then write clear, organized summaries, checklists, or first-draft " +
     "reports they can review with their own attorney. For an attorney client specifically: take their own notes, questions or documents as the raw material and organize them into a structured report, document or presentation -- background, findings/analysis, recommendation or next step, grounded only in what you were actually given, never an invented case fact or citation. Always make clear this is " +
@@ -103,10 +108,34 @@ export default async (req: Request, _context: Context) => {
     return Response.json({ error: "No messages provided" }, { status: 400 });
   }
 
-  const messages = rawMessages.slice(-20).map((m: any) => ({
+  const messages: { role: "user" | "assistant"; content: any }[] = rawMessages.slice(-20).map((m: any) => ({
     role: m?.role === "assistant" ? "assistant" : "user",
     content: String(m?.content ?? "").slice(0, 8000),
   }));
+
+  // Tania, Dec 27 2026: Eva and Jonathan can now actually see photos/screenshots the client uploads
+  // (receipts, a Cin7/Lingo screenshot, a document page), not just read text files. Images ride along
+  // on the LAST message only (the one the client just sent), capped so one chat turn can't blow up the
+  // request: at most 4 images, 5MB each (Claude's own per-image limit). DeepSeek's text-only API can't
+  // take images at all, so this only ever applies on the Anthropic path for eva/jonathan.
+  const rawImages = Array.isArray(body?.images) ? body.images : [];
+  const ALLOWED_IMAGE_TYPES = new Set(["image/jpeg", "image/png", "image/gif", "image/webp"]);
+  const images = rawImages
+    .filter((im: any) => im && typeof im.data === "string" && ALLOWED_IMAGE_TYPES.has(im.mediaType) && im.data.length < 7_000_000)
+    .slice(0, 4);
+
+  if (images.length && allowResearch && !useDeepseek && messages.length) {
+    const last = messages[messages.length - 1];
+    if (last.role === "user") {
+      last.content = [
+        { type: "text", text: typeof last.content === "string" ? last.content : "" },
+        ...images.map((im: any) => ({
+          type: "image",
+          source: { type: "base64", media_type: im.mediaType, data: im.data },
+        })),
+      ];
+    }
+  }
 
   const basePrompt = useDeepseek && allowResearch
     ? BASE_PROMPTS[agent] +

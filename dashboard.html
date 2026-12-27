@@ -309,30 +309,166 @@
   }
   function renderAllFilesLabels() { ALL_AGENT_IDS.forEach(renderFilesLabel); }
 
+  // Tania, Dec 27 2026: Eva & Jonathan can now actually read PDFs and Word docs (not just .txt/.csv), and
+  // can actually SEE an uploaded photo/screenshot (sent to the model as a real image, not just a filename).
+  // Everything loads from a CDN on demand (nobody pays for a library they never use) and fails soft: if a
+  // loader can't reach its CDN, the upload still gets stored with just its name, like before -- never a crash.
+  var _scriptPromises = {};
+  function loadScriptOnce(src) {
+    if (_scriptPromises[src]) return _scriptPromises[src];
+    _scriptPromises[src] = new Promise(function (resolve, reject) {
+      var s = document.createElement('script');
+      s.src = src;
+      s.onload = function () { resolve(); };
+      s.onerror = function () { delete _scriptPromises[src]; reject(new Error('Failed to load ' + src)); };
+      document.head.appendChild(s);
+    });
+    return _scriptPromises[src];
+  }
+  function loadPdfJs() {
+    if (window.pdfjsLib) return Promise.resolve(window.pdfjsLib);
+    return loadScriptOnce('https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js').then(function () {
+      window.pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+      return window.pdfjsLib;
+    });
+  }
+  function loadMammoth() {
+    if (window.mammoth) return Promise.resolve(window.mammoth);
+    return loadScriptOnce('https://cdnjs.cloudflare.com/ajax/libs/mammoth/1.6.0/mammoth.browser.min.js').then(function () { return window.mammoth; });
+  }
+  function loadJsPDF() {
+    if (window.jspdf) return Promise.resolve(window.jspdf);
+    return loadScriptOnce('https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js').then(function () { return window.jspdf; });
+  }
+  function loadXLSX() {
+    if (window.XLSX) return Promise.resolve(window.XLSX);
+    return loadScriptOnce('https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js').then(function () { return window.XLSX; });
+  }
+
+  var IMAGE_MEDIA_TYPES = { 'image/jpeg': 1, 'image/png': 1, 'image/gif': 1, 'image/webp': 1 };
+
   function handleFileUpload(id, input) {
     var f = input.files && input.files[0];
     if (!f) return;
-    var TEXTY = /\.(txt|md|csv|json|log)$/i;
-    var finish = function (text) {
-      var files = getSharedFiles();
-      files.push({ name: f.name, text: text ? text.slice(0, 20000) : null, addedAt: new Date().toISOString() });
-      setSharedFiles(files.slice(-10));
-      renderAllFilesLabels();
+    var name = f.name || 'file';
+    var lower = name.toLowerCase();
+    var MAX_BYTES = 8000000; // 8MB -- generous for a demo upload, small enough to stay snappy
+
+    function announce(msg) {
       var h = getHistory(id);
-      h.push({ role: 'sys', content: '📄 Got "' + f.name + '" — it\'s now shared with every agent on your SwanDesk, not just this chat.' +
-        (text ? '' : ' (This file type can\'t be read as text in this demo tool, so agents will only see its name, not its contents.)') });
+      h.push({ role: 'sys', content: msg });
       setHistory(id, h);
       renderLog(id);
-      input.value = '';
-    };
-    if (TEXTY.test(f.name) && f.size < 2000000) {
-      var reader = new FileReader();
-      reader.onload = function () { finish(String(reader.result || '')); };
-      reader.onerror = function () { finish(null); };
-      reader.readAsText(f);
-    } else {
-      finish(null);
     }
+    function pushShared(entry) {
+      var files = getSharedFiles();
+      files.push(entry);
+      setSharedFiles(files.slice(-10));
+      renderAllFilesLabels();
+    }
+    function nameOnly(extraNote) {
+      pushShared({ name: name, text: null, addedAt: new Date().toISOString() });
+      announce('📄 Got "' + name + '" — it\'s now shared with every agent on your SwanDesk, not just this chat.' +
+        (extraNote || ' (This file type can\'t be read as text in this demo tool, so agents will only see its name, not its contents.)'));
+    }
+
+    if (f.size > MAX_BYTES) {
+      announce('📄 "' + name + '" is too large for this demo tool (max 8MB) — try a smaller file.');
+      input.value = '';
+      return;
+    }
+
+    var isImage = !!IMAGE_MEDIA_TYPES[f.type] || /\.(jpe?g|png|gif|webp)$/i.test(name);
+    var isPdf = /\.pdf$/i.test(name);
+    var isDocx = /\.docx$/i.test(name);
+    var isPlainText = /\.(txt|md|csv|json|log)$/i.test(name) && f.size < 2000000;
+
+    if (isImage) {
+      var rImg = new FileReader();
+      rImg.onload = function () {
+        var dataUrl = String(rImg.result || '');
+        var comma = dataUrl.indexOf(',');
+        var base64 = comma >= 0 ? dataUrl.slice(comma + 1) : '';
+        var mediaType = IMAGE_MEDIA_TYPES[f.type] ? f.type : 'image/jpeg';
+        pushShared({ name: name, text: null, image: { mediaType: mediaType, data: base64 }, addedAt: new Date().toISOString() });
+        announce('📷 Got "' + name + '" — shared with every agent; ask Eva or Jonathan about it and they can actually see it.');
+        input.value = '';
+      };
+      rImg.onerror = function () { announce('Could not read "' + name + '".'); input.value = ''; };
+      rImg.readAsDataURL(f);
+      return;
+    }
+
+    if (isPlainText) {
+      var rTxt = new FileReader();
+      rTxt.onload = function () {
+        var text = String(rTxt.result || '');
+        pushShared({ name: name, text: text.slice(0, 20000), addedAt: new Date().toISOString() });
+        announce('📄 Got "' + name + '" — it\'s now shared with every agent on your SwanDesk, not just this chat.');
+        input.value = '';
+      };
+      rTxt.onerror = function () { announce('Could not read "' + name + '".'); input.value = ''; };
+      rTxt.readAsText(f);
+      return;
+    }
+
+    if (isPdf) {
+      announce('📄 Reading "' + name + '"...');
+      loadPdfJs().then(function (pdfjsLib) {
+        var reader = new FileReader();
+        reader.onload = function () {
+          pdfjsLib.getDocument({ data: new Uint8Array(reader.result) }).promise.then(function (doc) {
+            var maxPages = Math.min(doc.numPages, 25);
+            var pages = [];
+            var chain = Promise.resolve();
+            var _loop = function (pageNum) {
+              chain = chain.then(function () {
+                return doc.getPage(pageNum).then(function (page) {
+                  return page.getTextContent().then(function (tc) {
+                    pages.push(tc.items.map(function (it) { return it.str || ''; }).join(' '));
+                  });
+                });
+              });
+            };
+            for (var p = 1; p <= maxPages; p++) _loop(p);
+            chain.then(function () {
+              var text = pages.join('\n\n').trim().slice(0, 20000);
+              pushShared({ name: name, text: text || null, addedAt: new Date().toISOString() });
+              announce(text
+                ? '📄 Got "' + name + '" (read ' + maxPages + ' page' + (maxPages === 1 ? '' : 's') + ') — shared with every agent.'
+                : '📄 Got "' + name + '", but no readable text was found in it (it may be a scanned image) — agents will only see its name.');
+              input.value = '';
+            }).catch(function () { nameOnly(' (Could not read the text in this PDF, so agents will only see its name.)'); input.value = ''; });
+          }).catch(function () { nameOnly(' (Could not open this as a PDF, so agents will only see its name.)'); input.value = ''; });
+        };
+        reader.onerror = function () { announce('Could not read "' + name + '".'); input.value = ''; };
+        reader.readAsArrayBuffer(f);
+      }).catch(function () { nameOnly(' (Couldn\'t load the PDF reader just now, so agents will only see its name.)'); input.value = ''; });
+      return;
+    }
+
+    if (isDocx) {
+      announce('📄 Reading "' + name + '"...');
+      loadMammoth().then(function (mammoth) {
+        var reader = new FileReader();
+        reader.onload = function () {
+          mammoth.extractRawText({ arrayBuffer: reader.result }).then(function (res) {
+            var text = ((res && res.value) || '').trim().slice(0, 20000);
+            pushShared({ name: name, text: text || null, addedAt: new Date().toISOString() });
+            announce(text
+              ? '📄 Got "' + name + '" — shared with every agent.'
+              : '📄 Got "' + name + '", but no readable text was found in it — agents will only see its name.');
+            input.value = '';
+          }).catch(function () { nameOnly(' (Could not read the text in this document, so agents will only see its name.)'); input.value = ''; });
+        };
+        reader.onerror = function () { announce('Could not read "' + name + '".'); input.value = ''; };
+        reader.readAsArrayBuffer(f);
+      }).catch(function () { nameOnly(' (Couldn\'t load the document reader just now, so agents will only see its name.)'); input.value = ''; });
+      return;
+    }
+
+    nameOnly();
+    input.value = '';
   }
 
   function speak(text) {
@@ -420,7 +556,9 @@
 
   function chatInner(id, sub, withDownload, withApprove) {
     var extra = '';
-    if (withDownload) extra += '<button class="btn small alt" id="dl-' + id + '" type="button">Download last reply as report</button> ';
+    if (withDownload) extra +=
+      '<button class="btn small alt" id="dlpdf-' + id + '" type="button">📄 Download last reply as PDF</button> ' +
+      '<button class="btn small alt" id="dlxls-' + id + '" type="button">📊 Download starter Excel template</button> ';
     return '<p class="sub">' + sub + '</p>' +
       '<div class="chat-log" id="log-' + id + '"></div>' +
       fileRow(id) +
@@ -458,11 +596,11 @@
   }
 
   function panelEva() { return chatPanel('eva', 'Eva — your AI executive assistant',
-    'Ask Eva to research something, draft a message, or organize a task. She can’t yet read your real inbox/calendar in this demo — paste in anything you want her to work from, or upload a file below.',
-    false, false, 'eva.gif'); }
+    'Ask Eva to research something, draft a message, or organize a task. She can’t yet read your real inbox/calendar in this demo (that connects once you go live) — but she can read a document you upload below, actually see a photo or screenshot you share, and hand you back a real report to download.',
+    true, false, 'eva.gif'); }
 
   function panelJonathan() { return chatPanel('jonathan', 'Jonathan — legal &amp; compliance research',
-    'Ask Jonathan to research a compliance topic or draft a first-pass report. He searches the web for you and writes it up — always have your attorney review before you rely on it.',
+    'Ask Jonathan to research a compliance topic or draft a first-pass report. He searches the web for you, can read a contract or notice you upload (or actually see a photo of one), and writes it up — always have your attorney review before you rely on it.',
     true, false, 'jonathan.gif'); }
 
   function panelRosie() { return chatPanel('rosie', 'Rosie — social media marketing',
@@ -593,11 +731,12 @@
       sendBtn.textContent = 'Thinking...';
 
       var clientPrompt = buildClientPrompt(id);
+      var imagesForThisTurn = (id === 'eva' || id === 'jonathan') ? recentSharedImages() : [];
 
       fetch('/api/ask-agent', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ agent: id, clientPrompt: clientPrompt, messages: history })
+        body: JSON.stringify({ agent: id, clientPrompt: clientPrompt, messages: history, images: imagesForThisTurn })
       })
         .then(function (r) { return r.json(); })
         .then(function (data) {
@@ -661,21 +800,56 @@
       });
     }
 
-    if (id === 'jonathan') {
-      var dl = document.getElementById('dl-jonathan');
-      if (dl) {
-        dl.addEventListener('click', function () {
-          var history = getHistory('jonathan');
-          var last = [].concat(history).reverse().find(function (m) { return m.role === 'assistant'; });
-          if (!last) { alert('Ask Jonathan something first.'); return; }
-          var blob = new Blob([last.content], { type: 'text/markdown' });
-          var a = document.createElement('a');
-          a.href = URL.createObjectURL(blob);
-          a.download = 'jonathan-report-' + Date.now() + '.md';
-          a.click();
-        });
+    var dlPdfBtn = document.getElementById('dlpdf-' + id);
+    if (dlPdfBtn) dlPdfBtn.addEventListener('click', function () { downloadPdfReport(id); });
+    var dlXlsBtn = document.getElementById('dlxls-' + id);
+    if (dlXlsBtn) dlXlsBtn.addEventListener('click', function () { downloadExcelTemplate(id); });
+  }
+
+  // Real downloadable files for Eva & Jonathan -- replaces the old plain-.md-text download. Both load their
+  // library from a CDN on first use only (see loadJsPDF/loadXLSX above).
+  function downloadPdfReport(id) {
+    var history = getHistory(id);
+    var last = [].concat(history).reverse().find(function (m) { return m.role === 'assistant'; });
+    if (!last) { alert('Ask ' + (AGENT_NAMES[id] || id) + ' something first.'); return; }
+    loadJsPDF().then(function (jspdfNs) {
+      var doc = new jspdfNs.jsPDF({ unit: 'pt', format: 'letter' });
+      var marginX = 54, maxWidth = 504, pageBottom = 740, lineH = 15;
+      doc.setFont('helvetica', 'bold'); doc.setFontSize(14);
+      doc.text((AGENT_NAMES[id] || id) + ' \u2014 report', marginX, 64);
+      doc.setFont('helvetica', 'normal'); doc.setFontSize(10);
+      doc.text(((client.business ? client.business + ' \u2014 ' : '') + new Date().toLocaleDateString()), marginX, 80);
+      doc.setFontSize(11);
+      var lines = doc.splitTextToSize(String(last.content || ''), maxWidth);
+      var y = 104;
+      for (var i = 0; i < lines.length; i++) {
+        if (y > pageBottom) { doc.addPage(); y = 64; }
+        doc.text(lines[i], marginX, y);
+        y += lineH;
       }
-    }
+      doc.save(id + '-report-' + Date.now() + '.pdf');
+    }).catch(function () { alert("Couldn't load the PDF tool just now \u2014 try again in a moment."); });
+  }
+
+  function downloadExcelTemplate(id) {
+    loadXLSX().then(function (XLSX) {
+      var rows = [
+        ['SwanDesk AI \u2014 ' + (AGENT_NAMES[id] || id) + ' starter sheet'],
+        [],
+        ['Name', client.contact || ''],
+        ['Email', client.email || ''],
+        ['Phone', client.phone || ''],
+        ['Business', client.business || ''],
+        ['Date', new Date().toLocaleDateString()],
+        [],
+        ['Date', 'Description', 'Status', 'Notes']
+      ];
+      var ws = XLSX.utils.aoa_to_sheet(rows);
+      ws['!cols'] = [{ wch: 14 }, { wch: 32 }, { wch: 14 }, { wch: 32 }];
+      var wb = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(wb, ws, (AGENT_NAMES[id] || id).slice(0, 28));
+      XLSX.writeFile(wb, id + '-template-' + Date.now() + '.xlsx');
+    }).catch(function () { alert("Couldn't load the spreadsheet tool just now \u2014 try again in a moment."); });
   }
 
   function buildClientPrompt(agentId) {
@@ -693,9 +867,18 @@
     var files = getSharedFiles();
     if (files.length) {
       parts.push('Files the client has shared (visible to every teammate on this SwanDesk, not just you):\n' +
-        files.map(function (f) { return '--- ' + f.name + ' ---\n' + (f.text ? f.text : '(file content not readable in this demo tool -- you only know its name)'); }).join('\n\n'));
+        files.map(function (f) {
+          if (f.image) return '--- ' + f.name + ' --- (a photo/screenshot; it is attached to this message as an actual image for you to look at, not pasted as text here)';
+          return '--- ' + f.name + ' ---\n' + (f.text ? f.text : '(file content not readable in this demo tool -- you only know its name)');
+        }).join('\n\n'));
     }
     return parts.join('\n');
+  }
+
+  // The most recently shared photos/screenshots, so Eva/Jonathan can actually look at them (capped at 4 --
+  // Claude's own per-request image limit worth bothering with here -- so one chat turn can't blow up).
+  function recentSharedImages() {
+    return getSharedFiles().filter(function (f) { return f.image; }).slice(-4).map(function (f) { return f.image; });
   }
 })();
 </script>
