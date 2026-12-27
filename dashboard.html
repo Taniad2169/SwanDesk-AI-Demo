@@ -437,7 +437,7 @@
     var number = client.jennifer_number || '+1 (978) 381-8982';
     return '<div class="panel" id="panel-jennifer">' +
       agentHead('jennifer.gif', 'Jennifer — your AI receptionist') +
-      '<p class="sub">Call the number below to test Jennifer live on the phone, or type/talk with her right here, same as the others.</p>' +
+      '<p class="sub">Call the number below to test Jennifer live on the phone, or type/talk with her right here, same as the others. Her call report below covers both directions: calls she answers (inbound) and calls she places, like a warm appointment-setting callback (outbound).</p>' +
       '<div class="call-number">' + number + '</div>' +
       '<p class="sub" style="margin-top:14px">This number is live for your demo window only.</p>' +
       '<div class="note">Automatic call recordings and playback here turn on once your phone line is fully connected at setup. ' +
@@ -747,13 +747,23 @@
 #sdCalls .sdc-meta{font-size:.82rem;color:#5f7891;margin:2px 0 6px}
 #sdCalls .sdc-msg{white-space:pre-wrap;margin:6px 0}
 #sdCalls .sdc-badge{background:#098de6;color:#fff;border-radius:999px;padding:1px 8px;font-size:.72rem;margin-left:6px}
+#sdCalls .sdc-dir{display:inline-block;border-radius:999px;padding:1px 9px;font-size:.72rem;font-weight:700;text-transform:uppercase;letter-spacing:.02em;margin-right:6px;vertical-align:middle}
+#sdCalls .sdc-dir.in{background:#e8f2fd;color:#0B5C8D}
+#sdCalls .sdc-dir.out{background:#eafaf0;color:#1b7f4c}
+#sdCalls .sdc-filters{display:flex;gap:6px;flex-wrap:wrap;margin:4px 0 10px}
+#sdCalls .sdc-filters button{padding:6px 12px;font-size:.82rem;background:#fff;color:#098de6;border:1px solid #c5d6e4}
+#sdCalls .sdc-filters button.sdc-on{background:#098de6;color:#fff;border-color:#098de6}
 #sdCalls .sdc-err{color:#b3261e;font-size:.88rem;margin:6px 0}
 #sdCalls audio{width:100%;margin-top:6px}
 .tab .sdc-dot{display:inline-block;width:9px;height:9px;border-radius:50%;background:#e5484d;margin-left:6px;vertical-align:middle}
 </style>
 <script>
-/* Jennifer's call list for this demo (Tania, Dec 21 2026). Only after the client confirms the email on file for this link.
-   Calls are fetched from SwanDesk AI's own server, and only calls Jennifer answered on THIS demo's number are ever returned. */
+/* Jennifer's call list for this demo (Tania, Dec 21 2026; inbound + outbound report added Dec 26 2026).
+   Only after the client confirms the email on file for this link. Calls are fetched from SwanDesk AI's own
+   server, and only calls on THIS demo's number are ever returned -- both calls Jennifer answered (inbound)
+   and calls she placed (outbound, e.g. a warm appointment-setting callback). The server tells us which is
+   which with c.direction ("inbound" / "outbound"); older records with no direction are shown as inbound,
+   since that's all Jennifer did on demo numbers before outbound was wired up. */
 (function () {
   try {
     var URL_CALLS = 'https://swandesk-ai.netlify.app/.netlify/functions/sd-demo-calls';
@@ -769,15 +779,18 @@
     function el(tag, cls, text) { var n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; return n; }
 
     Array.prototype.forEach.call(panel.querySelectorAll('.note'), function (n) {
-      if (/Automatic call recordings/i.test(n.textContent)) n.textContent = 'Your calls appear in the box above as they happen: the time, who called, the message Jennifer took, and the recording. It checks for new calls every minute while this page is open.';
+      if (/Automatic call recordings/i.test(n.textContent)) n.textContent = 'Your calls appear in the box above as they happen -- inbound calls Jennifer answered and outbound calls she placed -- with the time, who was on the line, the message she took, and the recording. It checks for new calls every minute while this page is open.';
     });
 
     var box = el('div'); box.id = 'sdCalls';
     var anchor = panel.querySelector('.call-number');
     if (anchor && anchor.parentNode) anchor.parentNode.insertBefore(box, anchor); else panel.appendChild(box);
 
-    var email = lsGet(KE), calls = [], prevSeen = parseInt(lsGet(KS), 10) || 0, busy = false, lastErr = '';
+    var email = lsGet(KE), calls = [], prevSeen = parseInt(lsGet(KS), 10) || 0, busy = false, lastErr = '', dirFilter = 'all';
     var tab = document.querySelector('.tab[data-tab="jennifer"]');
+
+    function dirOf(c) { return c.direction === 'outbound' ? 'outbound' : 'inbound'; }
+    function dirLabel(c) { return dirOf(c) === 'outbound' ? 'Outbound' : 'Inbound'; }
 
     function isActive() { return panel.classList.contains('active'); }
     function newest() { var m = 0; calls.forEach(function (c) { var t = Date.parse(c.at) || 0; if (t > m) m = t; }); return m; }
@@ -796,7 +809,7 @@
     function askEmail(msg) {
       box.textContent = '';
       box.appendChild(el('h3', '', '📞 Your calls'));
-      box.appendChild(el('p', 'sdc-sub', 'To protect your callers, confirm the email address this demo was sent to. Then every call Jennifer answers on your line shows up here, with her message and the recording.'));
+      box.appendChild(el('p', 'sdc-sub', 'To protect your callers, confirm the email address this demo was sent to. Then every call on your line shows up here -- inbound calls Jennifer answers and outbound calls she places -- with her message and the recording.'));
       var row = el('div', 'sdc-row'), inp = el('input'); inp.type = 'email'; inp.placeholder = 'Your email'; inp.setAttribute('autocomplete', 'email');
       var go = el('button', '', 'Show my calls');
       row.appendChild(inp); row.appendChild(go); box.appendChild(row);
@@ -809,15 +822,30 @@
     function render() {
       box.textContent = '';
       box.appendChild(el('h3', '', '📞 Your calls'));
-      box.appendChild(el('p', 'sdc-sub', 'Calls Jennifer answered on your demo number in the last 14 days. Calls you have finished with can be cleared from this list; any call you leave here drops off on its own after 14 days. This list checks for new calls every minute while this page is open.'));
+      box.appendChild(el('p', 'sdc-sub', 'Calls on your demo number in the last 14 days -- inbound calls Jennifer answered and outbound calls she placed. Calls you have finished with can be cleared from this list; any call you leave here drops off on its own after 14 days. This list checks for new calls every minute while this page is open.'));
       var row = el('div', 'sdc-row'), rf = el('button', 'sdc-alt', 'Check for new calls');
       rf.addEventListener('click', function () { load(false); }); row.appendChild(rf); box.appendChild(row);
+
+      var nIn = calls.filter(function (c) { return dirOf(c) === 'inbound'; }).length;
+      var nOut = calls.filter(function (c) { return dirOf(c) === 'outbound'; }).length;
+      var frow = el('div', 'sdc-filters');
+      [['all', 'All (' + calls.length + ')'], ['inbound', 'Inbound (' + nIn + ')'], ['outbound', 'Outbound (' + nOut + ')']].forEach(function (f) {
+        var b = el('button', 'sdc-alt' + (dirFilter === f[0] ? ' sdc-on' : ''), f[1]);
+        b.addEventListener('click', function () { dirFilter = f[0]; render(); });
+        frow.appendChild(b);
+      });
+      box.appendChild(frow);
+
       if (lastErr) box.appendChild(el('div', 'sdc-err', lastErr));
+      var shown = calls.filter(function (c) { return dirFilter === 'all' || dirOf(c) === dirFilter; });
       if (!calls.length && !lastErr) box.appendChild(el('p', 'sdc-sub', 'No calls yet. Call your Jennifer number and it will appear here within a minute.'));
-      calls.forEach(function (c) {
+      else if (!shown.length) box.appendChild(el('p', 'sdc-sub', 'No ' + dirFilter + ' calls in the last 14 days.'));
+      shown.forEach(function (c) {
         var isNew = (Date.parse(c.at) || 0) > prevSeen;
         var card = el('div', 'sdc-card' + (isNew ? ' sdc-new' : ''));
-        var head = el('div', 'sdc-head'); var left = el('span', '', c.caller || 'Unknown number');
+        var head = el('div', 'sdc-head'); var left = el('span');
+        left.appendChild(el('span', 'sdc-dir ' + (dirOf(c) === 'outbound' ? 'out' : 'in'), dirLabel(c)));
+        left.appendChild(document.createTextNode(c.caller || 'Unknown number'));
         if (isNew) left.appendChild(el('span', 'sdc-badge', 'NEW'));
         head.appendChild(left); head.appendChild(el('span', '', when(c.at))); card.appendChild(head);
         card.appendChild(el('div', 'sdc-meta', (c.done ? 'Call length: ' + (dur(c.secs) || 'under 1 second') : 'Call in progress')));
