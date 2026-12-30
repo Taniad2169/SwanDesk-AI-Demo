@@ -1006,8 +1006,8 @@
       box.textContent = '';
       box.appendChild(el('h3', '', '📞 Your calls'));
       box.appendChild(el('p', 'sdc-sub', 'Calls on your demo number in the last 14 days -- inbound calls Jennifer answered and outbound calls she placed. Calls you have finished with can be cleared from this list; any call you leave here drops off on its own after 14 days. This list checks for new calls every minute while this page is open.'));
-      var row = el('div', 'sdc-row'), rf = el('button', 'sdc-alt', 'Check for new calls');
-      rf.addEventListener('click', function () { load(false); }); row.appendChild(rf); box.appendChild(row);
+      // Dec 29 2026: the "Check for new calls" button was removed; the list refreshes itself every minute.
+      
 
       var nIn = calls.filter(function (c) { return dirOf(c) === 'inbound'; }).length;
       var nOut = calls.filter(function (c) { return dirOf(c) === 'outbound'; }).length;
@@ -1114,9 +1114,12 @@
 #sdNotes textarea{width:100%;box-sizing:border-box;min-height:84px;padding:9px 10px;border:1px solid #c5d6e4;border-radius:8px;font:inherit;resize:vertical}
 #sdNotes input[type=datetime-local]{padding:8px 10px;border:1px solid #c5d6e4;border-radius:8px;font:inherit}
 #sdNotes label{display:block;font-size:.85rem;font-weight:600;margin:10px 0 4px;color:#082a48}
-#sdNotes .sdn-row{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin:8px 0}
-#sdNotes .sdn-count{font-size:.78rem;color:#5f7891;margin-left:auto}
+#sdNotes .sdn-row{display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end;margin:8px 0}
+#sdNotes .sdn-count{font-size:.78rem;color:#5f7891;margin:4px 0 0;text-align:right}
+#sdNotes .sdn-chips{display:flex;gap:8px;flex-wrap:wrap;margin:4px 0 8px}
 #sdNotes button{padding:9px 14px;border:0;border-radius:8px;background:#098de6;color:#fff;font:inherit;font-weight:600;cursor:pointer}
+#sdNotes button.sdn-chip{background:#fff;color:#098de6;border:1px solid #c5d6e4;padding:7px 12px;font-size:.85rem}
+#sdNotes button.sdn-chip.sdn-on{background:#098de6;color:#fff;border-color:#098de6}
 #sdNotes button.sdn-alt{background:#fff;color:#b3261e;border:1px solid #e6b8b4;padding:6px 10px;font-size:.82rem}
 #sdNotes button[disabled]{opacity:.6;cursor:wait}
 #sdNotes .sdn-card{background:#fff;border:1px solid #f0dfb8;border-radius:10px;padding:10px 12px;margin:8px 0}
@@ -1126,9 +1129,11 @@
 #sdNotes .sdn-ok{color:#1b7f4c;font-size:.88rem;margin:6px 0}
 </style>
 <script>
-/* "Tell Jennifer" office messages for this demo (Tania, Dec 21 2026). Jennifer is the only teammate that answers a phone line,
-   so this box lives in her tab only. A message is stored against THIS demo's own Jennifer number and she hears it on her next call.
-   Same gate as the call list: the demo link id plus the exact email on file (confirmed once in the Your calls box). */
+/* "Tell Jennifer" office messages for this demo (Tania, Dec 21 2026; Dec 29 2026: box moved above the call list,
+   500 characters, one-tap durations, own start and end, Cancel button). Jennifer is the only teammate that answers a
+   phone line, so this box lives in her tab only. A message is stored against THIS demo's own Jennifer number and she
+   hears it on her next call, inside the window the office picked. Same gate as the call list: the demo link id plus
+   the exact email on file (confirmed once in the Your calls box). */
 (function () {
   try {
     var URL_API = 'https://swandesk-ai.netlify.app/.netlify/functions/sd-demo-calls';
@@ -1144,49 +1149,73 @@
 
     var box = el('div'); box.id = 'sdNotes';
     var calls = document.getElementById('sdCalls'), anchor = panel.querySelector('.call-number');
-    if (calls && calls.parentNode) calls.parentNode.insertBefore(box, calls.nextSibling);
+    if (calls && calls.parentNode) calls.parentNode.insertBefore(box, calls);
     else if (anchor && anchor.parentNode) anchor.parentNode.insertBefore(box, anchor);
     else panel.appendChild(box);
 
-    var MAX = 400, notes = [], busy = false, status = '', statusOk = false, draft = '', draftUntil = '', waiting = false;
+    var MAX = 500, DAY = 86400000;
+    var PRESETS = [['1h', '1 hour', 3600000], ['1d', '1 day', DAY], ['1w', '1 week', 7 * DAY], ['1m', '1 month', 30 * DAY], ['none', 'Until I cancel it', 0], ['custom', 'Pick my own start and end', 0]];
+    var notes = [], busy = false, status = '', statusOk = false, draft = '', preset = 'none', draftFrom = '', draftUntil = '', waiting = false;
 
     function fmt(ms) { var d = new Date(ms); return isNaN(d) ? '' : d.toLocaleString([], { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }); }
     function pad(n) { return (n < 10 ? '0' : '') + n; }
-    function localMin() { var d = new Date(Date.now() + 60000); return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()) + 'T' + pad(d.getHours()) + ':' + pad(d.getMinutes()); }
+    function localStr(ms) { var d = new Date(ms); return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()) + 'T' + pad(d.getHours()) + ':' + pad(d.getMinutes()); }
+    function windowLabel(n) {
+      var s = n.from && n.from > Date.now() ? 'Starts ' + fmt(n.from) : 'Active now';
+      return s + ' \u00b7 ' + (n.until ? 'ends ' + fmt(n.until) : 'stays until you cancel it');
+    }
 
     function head() {
       box.textContent = '';
-      box.appendChild(el('h3', '', '💬 Tell Jennifer something'));
+      box.appendChild(el('h3', '', '\ud83d\udcac Tell Jennifer something'));
       box.appendChild(el('p', 'sdn-sub', 'Type anything you want Jennifer to tell your callers. For example: "We are out of the office until 4 PM tomorrow." Or for one caller: "If Mr. Thomas John calls, tell him I got his message." These are special instructions on top of her script. They do not change her script, and she keeps all of her safety rules. She hears them on her next call.'));
     }
 
     function renderWaiting() {
       head();
-      box.appendChild(el('p', 'sdn-sub', 'To protect your callers, first confirm your email in the "Your calls" box above. This box opens as soon as you do.'));
+      box.appendChild(el('p', 'sdn-sub', 'To protect your callers, first confirm your email in the "Your calls" box below. This box opens as soon as you do.'));
     }
 
     function render() {
       head();
       var ta = el('textarea'); ta.maxLength = MAX; ta.placeholder = 'e.g. We are out of the office until 4 PM tomorrow.'; ta.value = draft;
-      var count = el('span', 'sdn-count', (MAX - ta.value.length) + ' characters left');
+      var count = el('div', 'sdn-count', (MAX - ta.value.length) + ' characters left');
       ta.addEventListener('input', function () { draft = ta.value; count.textContent = (MAX - ta.value.length) + ' characters left'; });
-      box.appendChild(ta);
-      var row = el('div', 'sdn-row');
-      var lab = el('label', '', 'Keep this message until (optional)'); var dt = el('input'); dt.type = 'datetime-local'; dt.min = localMin(); dt.value = draftUntil;
-      dt.addEventListener('input', function () { draftUntil = dt.value; });
-      var left = el('div'); left.appendChild(lab); left.appendChild(dt);
-      left.appendChild(el('div', 'sdn-sub', 'Leave blank to keep it until you remove it.'));
-      var go = el('button', '', 'Add message'); go.disabled = busy;
-      row.appendChild(left); row.appendChild(count); box.appendChild(row);
-      box.appendChild(go);
+      box.appendChild(ta); box.appendChild(count);
+
+      box.appendChild(el('label', '', 'How long should Jennifer say it?'));
+      var chips = el('div', 'sdn-chips');
+      PRESETS.forEach(function (p) {
+        var b = el('button', 'sdn-chip' + (preset === p[0] ? ' sdn-on' : ''), p[1]); b.type = 'button';
+        b.addEventListener('click', function () { preset = p[0]; status = ''; render(); });
+        chips.appendChild(b);
+      });
+      box.appendChild(chips);
+
+      if (preset === 'custom') {
+        var row = el('div', 'sdn-row');
+        var a = el('div'); a.appendChild(el('label', '', 'Start (leave blank to start now)'));
+        var si = el('input'); si.type = 'datetime-local'; si.min = localStr(Date.now()); si.value = draftFrom;
+        si.addEventListener('input', function () { draftFrom = si.value; }); a.appendChild(si);
+        var z = el('div'); z.appendChild(el('label', '', 'End'));
+        var ei = el('input'); ei.type = 'datetime-local'; ei.min = localStr(Date.now() + 60000); ei.value = draftUntil;
+        ei.addEventListener('input', function () { draftUntil = ei.value; }); z.appendChild(ei);
+        row.appendChild(a); row.appendChild(z); box.appendChild(row);
+      } else {
+        var p = PRESETS.filter(function (x) { return x[0] === preset; })[0];
+        box.appendChild(el('p', 'sdn-sub', p && p[2] ? 'Jennifer will say it for the next ' + p[1] + ', then stop on her own. You can cancel it any time.' : 'Jennifer will keep saying it until you cancel it.'));
+      }
+
+      var go = el('button', '', 'Add message'); go.type = 'button'; go.disabled = busy;
       go.addEventListener('click', function () { add(); });
+      box.appendChild(go);
       if (status) box.appendChild(el('div', statusOk ? 'sdn-ok' : 'sdn-err', status));
       if (notes.length) {
         var h = el('p', 'sdn-sub', 'Messages Jennifer has right now:'); h.style.marginTop = '14px'; box.appendChild(h);
         notes.forEach(function (n) {
           var card = el('div', 'sdn-card'); card.appendChild(el('p', 'sdn-text', n.text));
-          var meta = el('div', 'sdn-meta'); meta.appendChild(el('span', '', n.until ? 'Until ' + fmt(n.until) : 'Stays until you remove it'));
-          var rm = el('button', 'sdn-alt', 'Remove'); rm.addEventListener('click', function () { remove(n.id, rm); });
+          var meta = el('div', 'sdn-meta'); meta.appendChild(el('span', '', windowLabel(n)));
+          var rm = el('button', 'sdn-alt', 'Cancel this message'); rm.type = 'button'; rm.addEventListener('click', function () { remove(n.id, rm); });
           meta.appendChild(rm); card.appendChild(meta); box.appendChild(card);
         });
       } else {
@@ -1211,20 +1240,33 @@
       if (busy) return; busy = true;
       api({ action: 'notes_list' }).then(function (res) { handle(res, ''); }).catch(function () { busy = false; status = 'Your messages are not available right now. Check your connection and try again.'; statusOk = false; render(); });
     }
+    function fail(msg) { status = msg; statusOk = false; render(); }
     function add() {
       var text = (draft || '').replace(/\s+/g, ' ').trim();
-      if (!text) { status = 'Type your message for Jennifer first.'; statusOk = false; render(); return; }
-      var until = 0;
-      if (draftUntil) { until = new Date(draftUntil).getTime(); if (isNaN(until) || until <= Date.now()) { status = 'Pick an end time in the future, or leave it blank.'; statusOk = false; render(); return; } }
+      if (!text) { fail('Type your message for Jennifer first.'); return; }
+      var now = Date.now(), from = 0, until = 0;
+      if (preset === 'custom') {
+        if (!draftUntil) { fail('Pick an end time, or choose "Until I cancel it".'); return; }
+        until = new Date(draftUntil).getTime();
+        if (draftFrom) from = new Date(draftFrom).getTime();
+        if (isNaN(until) || isNaN(from)) { fail('One of those dates is not valid. Please pick them again.'); return; }
+        if (until <= now) { fail('The end time has to be in the future.'); return; }
+        if (until > now + 90 * DAY) { fail('Pick an end time within 90 days.'); return; }
+        if (from && from >= until) { fail('The end time has to be after the start time.'); return; }
+        if (from <= now) from = 0;
+      } else {
+        var p = PRESETS.filter(function (x) { return x[0] === preset; })[0];
+        if (p && p[2]) until = now + p[2];
+      }
       if (busy) return; busy = true; status = ''; render();
-      api({ action: 'notes_add', text: text, until: until }).then(function (res) {
-        var ok = res.d && res.d.ok; if (ok) { draft = ''; draftUntil = ''; }
-        handle(res, 'Saved. Jennifer will tell callers on her next call.');
+      api({ action: 'notes_add', text: text, from: from, until: until }).then(function (res) {
+        var ok = res.d && res.d.ok; if (ok) { draft = ''; draftFrom = ''; draftUntil = ''; preset = 'none'; }
+        handle(res, from ? 'Saved. Jennifer will start telling callers on ' + fmt(from) + '.' : 'Saved. Jennifer will tell callers on her next call.');
       }).catch(function () { busy = false; status = 'That did not go through. Check your connection and try again.'; statusOk = false; render(); });
     }
     function remove(noteId, btn) {
       if (busy) return; busy = true; btn.disabled = true;
-      api({ action: 'notes_remove', noteId: noteId }).then(function (res) { handle(res, 'Removed. Jennifer will stop mentioning it.'); })
+      api({ action: 'notes_remove', noteId: noteId }).then(function (res) { handle(res, 'Cancelled. Jennifer will stop mentioning it.'); })
         .catch(function () { busy = false; btn.disabled = false; status = 'That did not go through. Please try again.'; statusOk = false; render(); });
     }
 
