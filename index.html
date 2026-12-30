@@ -54,6 +54,9 @@
   .opt strong { color:var(--ocean); }
   .close { background:none; color:var(--muted); font-weight:600; padding:12px 0 0; display:block; margin:0 auto; }
   .close:hover { background:none; color:var(--ink); }
+  html { scroll-behavior: smooth; }
+  #request { scroll-margin-top: 14px; }
+  @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
 </style>
 </head>
 <body>
@@ -82,6 +85,9 @@
       <div class="card"><h3>Eva &mdash; Executive assistant</h3><p>Give Eva a research or admin task in your workspace and review the output.</p></div>
       <div class="card"><h3>Jonathan &mdash; Legal &amp; compliance research</h3><p>Ask for an organized research summary and a first-draft checklist to review with your attorney.</p></div>
       <div class="card"><h3>Rosie &mdash; Social media marketing</h3><p>Generate social posts and a Google Business Profile update in your workspace for review.</p></div>
+    </div>
+    <div class="actions" style="justify-content:center;margin-top:22px">
+      <a class="btn" href="#request">Request your 7 days complimentary trial</a>
     </div>
   </div>
 </section>
@@ -145,6 +151,9 @@
           <option>Law firm</option>
           <option>Real estate or mortgage</option>
           <option>Insurance agency</option>
+          <option>Electrician</option>
+          <option>Plumber</option>
+          <option>Accountant / Tax preparer</option>
           <option>Other professional service</option>
         </select>
       </label>
